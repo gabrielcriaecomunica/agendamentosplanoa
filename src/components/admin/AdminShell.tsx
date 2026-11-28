@@ -1,0 +1,238 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Ban,
+  CalendarDays,
+  ClipboardList,
+  Clock,
+  ExternalLink,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  RotateCcw,
+  Scissors,
+  Users,
+  X,
+} from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
+import { useBarbershop } from "@/context/BarbershopContext";
+
+const NAV_ITEMS = [
+  { href: "/admin", label: "Agenda do dia", shortLabel: "Hoje", icon: LayoutDashboard },
+  {
+    href: "/admin/agendamentos",
+    label: "Agendamentos",
+    shortLabel: "Lista",
+    icon: ClipboardList,
+  },
+  {
+    href: "/admin/calendario",
+    label: "Calendário",
+    shortLabel: "Calendário",
+    icon: CalendarDays,
+  },
+  { href: "/admin/servicos", label: "Serviços", shortLabel: "Serviços", icon: Scissors },
+  { href: "/admin/barbeiros", label: "Barbeiros", shortLabel: "Equipe", icon: Users },
+  { href: "/admin/horarios", label: "Horários", shortLabel: "Horários", icon: Clock },
+  { href: "/admin/bloqueios", label: "Bloqueios", shortLabel: "Bloqueios", icon: Ban },
+];
+
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { resetDemoData } = useBarbershop();
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const primaryMobileItems = NAV_ITEMS.slice(0, 3);
+  const secondaryMobileItems = NAV_ITEMS.slice(3);
+  const isSecondaryActive = secondaryMobileItems.some(
+    (item) => pathname === item.href
+  );
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
+      {/* Sidebar Desktop */}
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border-subtle lg:bg-surface">
+        <div className="border-b border-border-subtle px-5 py-5">
+          <Link href="/admin">
+            <BrandLogo size="compact" />
+          </Link>
+          <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            Área Administrativa
+          </p>
+        </div>
+
+        <nav className="flex-1 space-y-1 p-3">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-gold-500 text-background font-semibold"
+                    : "text-zinc-300 hover:bg-white/5 hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="space-y-1.5 border-t border-border-subtle p-3">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-zinc-300 hover:bg-white/5"
+          >
+            <ExternalLink className="h-4 w-4 text-gold-400" />
+            Ver área do cliente
+          </Link>
+          <button
+            type="button"
+            onClick={resetDemoData}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-zinc-400 hover:bg-white/5 hover:text-zinc-200 cursor-pointer"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Restaurar dados demo
+          </button>
+          <Link
+            href="/admin/login"
+            className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-red-300 hover:bg-crimson-900/40"
+          >
+            <LogOut className="h-4 w-4" />
+            Sair
+          </Link>
+        </div>
+      </aside>
+
+      {/* Coluna principal */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top bar Mobile */}
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border-subtle bg-background/95 px-4 py-3 backdrop-blur-md lg:hidden">
+          <Link href="/admin">
+            <BrandLogo size="compact" />
+          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-zinc-300"
+            >
+              <ExternalLink className="h-3.5 w-3.5 text-gold-400" />
+              Site
+            </Link>
+            <Link
+              href="/admin/login"
+              aria-label="Sair"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-surface text-zinc-300"
+            >
+              <LogOut className="h-4 w-4" />
+            </Link>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7">
+          {children}
+        </main>
+      </div>
+
+      {/* Bottom Navigation Mobile */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface/95 backdrop-blur-md lg:hidden">
+        <div className="grid grid-cols-4">
+          {primaryMobileItems.map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium ${
+                  active ? "text-gold-400" : "text-zinc-400"
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                <span>{item.shortLabel}</span>
+              </Link>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium cursor-pointer ${
+              isSecondaryActive ? "text-gold-400" : "text-zinc-400"
+            }`}
+          >
+            <Menu className="h-5 w-5" />
+            <span>Gerenciar</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Sheet "Gerenciar" no Mobile */}
+      {moreOpen && (
+        <div className="fixed inset-0 z-50 flex items-end bg-black/75 backdrop-blur-xs lg:hidden">
+          <div
+            className="absolute inset-0"
+            onClick={() => setMoreOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full rounded-t-2xl border-t border-border-subtle bg-surface p-5 pb-7 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
+              <span className="text-sm font-semibold uppercase tracking-wider text-gold-400">
+                Gerenciamento
+              </span>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(false)}
+                aria-label="Fechar menu"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/5"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {secondaryMobileItems.map((item) => {
+                const Icon = item.icon;
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMoreOpen(false)}
+                    className={`flex items-center gap-3 rounded-xl border p-3.5 text-sm font-medium ${
+                      active
+                        ? "border-gold-500 bg-gold-500/15 text-gold-400"
+                        : "border-border-subtle bg-background text-zinc-200"
+                    }`}
+                  >
+                    <Icon className="h-5 w-5 text-gold-400" />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                resetDemoData();
+                setMoreOpen(false);
+              }}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-background py-3 text-xs font-medium text-zinc-400"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Restaurar dados de demonstração
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

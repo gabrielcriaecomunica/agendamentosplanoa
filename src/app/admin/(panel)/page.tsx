@@ -1,0 +1,220 @@
+"use client";
+
+import Link from "next/link";
+import {
+  Ban,
+  CalendarDays,
+  Check,
+  CheckCheck,
+  Clock,
+  Phone,
+  X,
+} from "lucide-react";
+import { StatusBadge } from "@/components/admin/StatusBadge";
+import { useBarbershop } from "@/context/BarbershopContext";
+import { formatCurrencyBRL, formatDateLongBR } from "@/lib/formatters";
+
+export default function AdminDashboardPage() {
+  const {
+    todayISO,
+    appointments,
+    services,
+    barbers,
+    updateAppointmentStatus,
+  } = useBarbershop();
+
+  const todayAppointments = appointments
+    .filter((a) => a.date === todayISO)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+  const activeToday = todayAppointments.filter((a) => a.status !== "cancelled");
+  const completedCount = todayAppointments.filter(
+    (a) => a.status === "completed"
+  ).length;
+  const upcomingCount = todayAppointments.filter(
+    (a) => a.status === "confirmed" || a.status === "pending"
+  ).length;
+
+  const estimatedRevenueCents = activeToday.reduce((acc, appt) => {
+    const srv = services.find((s) => s.id === appt.serviceId);
+    return acc + (srv?.priceCents ?? 0);
+  }, 0);
+
+  return (
+    <div className="space-y-6">
+      {/* Cabeçalho do dia */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-gold-400">
+            Agenda do dia
+          </p>
+          <h1 className="text-xl font-bold text-foreground sm:text-2xl">
+            {formatDateLongBR(todayISO)}
+          </h1>
+        </div>
+
+        <div className="flex gap-2">
+          <Link
+            href="/admin/bloqueios"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-gold-500/40"
+          >
+            <Ban className="h-4 w-4 text-gold-400" />
+            Bloquear horário
+          </Link>
+          <Link
+            href="/admin/calendario"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gold-500 px-3.5 py-2 text-xs font-semibold text-background hover:bg-gold-400"
+          >
+            <CalendarDays className="h-4 w-4" />
+            Calendário
+          </Link>
+        </div>
+      </div>
+
+      {/* Resumo objetivo */}
+      <section className="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+            Hoje
+          </p>
+          <p className="mt-1 text-2xl font-bold text-foreground">
+            {activeToday.length}
+          </p>
+          <p className="mt-0.5 text-[11px] text-zinc-500">
+            {upcomingCount} a atender
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+            Concluídos
+          </p>
+          <p className="mt-1 text-2xl font-bold text-emerald-300">
+            {completedCount}
+          </p>
+          <p className="mt-0.5 text-[11px] text-zinc-500">atendimentos</p>
+        </div>
+
+        <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-4">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+            Previsão
+          </p>
+          <p className="mt-1 text-lg font-bold text-gold-400 sm:text-2xl">
+            {formatCurrencyBRL(estimatedRevenueCents)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-zinc-500">bruto do dia</p>
+        </div>
+      </section>
+
+      {/* Lista cronológica do dia */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
+            Horários de hoje
+          </h2>
+          <Link
+            href="/admin/agendamentos"
+            className="text-xs font-semibold text-gold-400 hover:underline"
+          >
+            Ver todos
+          </Link>
+        </div>
+
+        {todayAppointments.length === 0 ? (
+          <div className="rounded-2xl border border-border-subtle bg-surface p-8 text-center">
+            <Clock className="mx-auto h-8 w-8 text-zinc-500" />
+            <p className="mt-3 text-sm font-medium text-zinc-300">
+              Nenhum agendamento para hoje.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {todayAppointments.map((appt) => {
+              const service = services.find((s) => s.id === appt.serviceId);
+              const barber = barbers.find(
+                (b) => b.id === appt.assignedBarberId
+              );
+
+              return (
+                <div
+                  key={appt.id}
+                  className="rounded-2xl border border-border-subtle bg-surface p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex h-12 w-16 shrink-0 flex-col items-center justify-center rounded-xl border border-gold-500/35 bg-background">
+                        <span className="text-sm font-bold text-gold-400">
+                          {appt.startTime}
+                        </span>
+                        <span className="text-[10px] text-zinc-500">
+                          {appt.endTime}
+                        </span>
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="truncate text-base font-semibold text-foreground">
+                          {appt.clientName}
+                        </p>
+                        <p className="truncate text-xs text-zinc-400">
+                          {service?.name ?? "Serviço"} ·{" "}
+                          <span className="text-zinc-300">
+                            {barber?.name ?? "Barbeiro"}
+                          </span>
+                        </p>
+                        <p className="mt-1 inline-flex items-center gap-1 text-xs text-zinc-400">
+                          <Phone className="h-3 w-3 text-gold-400" />
+                          {appt.clientPhone}
+                        </p>
+                      </div>
+                    </div>
+
+                    <StatusBadge status={appt.status} />
+                  </div>
+
+                  {/* Ações rápidas mobile-first */}
+                  {appt.status !== "completed" &&
+                    appt.status !== "cancelled" && (
+                      <div className="mt-3 flex flex-wrap gap-2 border-t border-border-subtle pt-3">
+                        {appt.status === "pending" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateAppointmentStatus(appt.id, "confirmed")
+                            }
+                            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-navy-800 bg-navy-900 px-3 text-xs font-semibold text-gold-400 cursor-pointer"
+                          >
+                            <Check className="h-4 w-4" />
+                            Confirmar
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateAppointmentStatus(appt.id, "completed")
+                          }
+                          className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-gold-500 px-3 text-xs font-semibold text-background hover:bg-gold-400 cursor-pointer"
+                        >
+                          <CheckCheck className="h-4 w-4" />
+                          Concluir
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateAppointmentStatus(appt.id, "cancelled")
+                          }
+                          className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-crimson-700/60 bg-crimson-900/40 px-3 text-xs font-semibold text-red-200 cursor-pointer"
+                        >
+                          <X className="h-4 w-4" />
+                          Cancelar
+                        </button>
+                      </div>
+                    )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
