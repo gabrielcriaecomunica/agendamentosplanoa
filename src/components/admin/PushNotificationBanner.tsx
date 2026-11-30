@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Bell, BellOff, BellRing } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
-type PushState =
+export type PushState =
   | "checking"
   | "unsupported"
   | "unconfigured"
@@ -25,7 +27,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
-export function PushNotificationBanner() {
+export function usePushNotifications() {
   const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
   const [pushState, setPushState] = useState<PushState>("checking");
   const [busy, setBusy] = useState(false);
@@ -72,16 +74,20 @@ export function PushNotificationBanner() {
     };
   }, [vapidPublicKey]);
 
-  async function handleEnable() {
+  const enable = useCallback(async () => {
     setFeedback(null);
     const supabase = getSupabaseClient();
-    if (!supabase || !vapidPublicKey) return;
+    if (!supabase || !vapidPublicKey) {
+      setFeedback("Chaves VAPID ainda não configuradas na Vercel.");
+      return;
+    }
 
     setBusy(true);
     try {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
         setPushState(permission === "denied" ? "denied" : "idle");
+        setFeedback("Permissão de notificação não concedida.");
         setBusy(false);
         return;
       }
@@ -125,7 +131,7 @@ export function PushNotificationBanner() {
 
       if (error) {
         setFeedback(
-          "Tabela push_subscriptions pendente no Supabase. Execute a atualização SQL."
+          "Execute o SQL da tabela push_subscriptions no Supabase para salvar este aparelho."
         );
       } else {
         setPushState("enabled");
@@ -136,9 +142,9 @@ export function PushNotificationBanner() {
     } finally {
       setBusy(false);
     }
-  }
+  }, [vapidPublicKey]);
 
-  async function handleDisable() {
+  const disable = useCallback(async () => {
     setFeedback(null);
     const supabase = getSupabaseClient();
     setBusy(true);
@@ -156,12 +162,13 @@ export function PushNotificationBanner() {
         }
       }
       setPushState("idle");
+      setFeedback("Notificações desativadas neste aparelho.");
     } finally {
       setBusy(false);
     }
-  }
+  }, []);
 
-  async function handleTest() {
+  const sendTest = useCallback(async () => {
     setFeedback(null);
     const supabase = getSupabaseClient();
     if (!supabase) return;
@@ -187,10 +194,31 @@ export function PushNotificationBanner() {
     } finally {
       setBusy(false);
     }
+  }, []);
+
+  return { pushState, busy, feedback, enable, disable, sendTest };
+}
+
+export function PushNotificationBanner() {
+  const { pushState, busy, feedback, enable, disable, sendTest } =
+    usePushNotifications();
+
+  if (pushState === "checking") {
+    return null;
   }
 
-  if (pushState === "checking" || pushState === "unconfigured") {
-    return null;
+  if (pushState === "unconfigured") {
+    return (
+      <div className="flex items-center gap-3 rounded-2xl border border-gold-500/35 bg-surface px-4 py-3 text-xs text-zinc-300">
+        <Bell className="h-4 w-4 shrink-0 text-gold-400" />
+        <span>
+          Notificações prontas no código: adicione{" "}
+          <code className="text-gold-400">NEXT_PUBLIC_VAPID_PUBLIC_KEY</code> e{" "}
+          <code className="text-gold-400">VAPID_PRIVATE_KEY</code> na Vercel e
+          faça <strong>Redeploy</strong> para ativar no celular.
+        </span>
+      </div>
+    );
   }
 
   if (pushState === "unsupported") {
@@ -231,7 +259,7 @@ export function PushNotificationBanner() {
           <button
             type="button"
             disabled={busy}
-            onClick={handleTest}
+            onClick={sendTest}
             className="min-h-[34px] rounded-lg border border-gold-500/40 bg-background px-3 text-xs font-semibold text-gold-400 hover:bg-gold-500/10 cursor-pointer disabled:opacity-50"
           >
             Testar
@@ -239,7 +267,7 @@ export function PushNotificationBanner() {
           <button
             type="button"
             disabled={busy}
-            onClick={handleDisable}
+            onClick={disable}
             className="min-h-[34px] rounded-lg border border-border-subtle bg-background px-3 text-xs font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer disabled:opacity-50"
           >
             Desativar
@@ -260,7 +288,8 @@ export function PushNotificationBanner() {
             Notificações de novos agendamentos
           </p>
           <p className="text-xs text-zinc-400">
-            {feedback ?? "Receba um aviso neste celular sempre que alguém agendar."}
+            {feedback ??
+              "Receba um aviso neste celular sempre que alguém agendar."}
           </p>
         </div>
       </div>
@@ -268,11 +297,155 @@ export function PushNotificationBanner() {
       <button
         type="button"
         disabled={busy}
-        onClick={handleEnable}
+        onClick={enable}
         className="min-h-[40px] shrink-0 rounded-xl bg-gold-500 px-4 text-xs font-bold text-background hover:bg-gold-400 cursor-pointer disabled:opacity-50"
       >
         {busy ? "Ativando..." : "Ativar neste celular"}
       </button>
     </div>
+  );
+}
+
+export function PushNotificationMenuButton({
+  variant = "mobile-top",
+}: {
+  variant?: "mobile-top" | "sidebar";
+}) {
+  const { pushState, busy, feedback, enable, disable, sendTest } =
+    usePushNotifications();
+  const [open, setOpen] = useState(false);
+
+  const isEnabled = pushState === "enabled";
+
+  return (
+    <>
+      {variant === "mobile-top" ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Notificações"
+          className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold cursor-pointer ${
+            isEnabled
+              ? "border-gold-500/50 bg-gold-500/15 text-gold-400"
+              : "border-border-subtle bg-surface text-zinc-200 hover:border-gold-500/40"
+          }`}
+        >
+          {isEnabled ? (
+            <BellRing className="h-3.5 w-3.5 text-gold-400" />
+          ) : (
+            <Bell className="h-3.5 w-3.5 text-gold-400" />
+          )}
+          <span>{isEnabled ? "Ativo" : "Alertas"}</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex w-full items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/5 cursor-pointer"
+        >
+          <span className="flex items-center gap-2.5">
+            {isEnabled ? (
+              <BellRing className="h-4 w-4 text-gold-400" />
+            ) : (
+              <Bell className="h-4 w-4 text-gold-400" />
+            )}
+            Notificações
+          </span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+              isEnabled
+                ? "bg-emerald-950/70 text-emerald-300"
+                : "bg-zinc-800 text-zinc-400"
+            }`}
+          >
+            {isEnabled ? "Ativo" : "Off"}
+          </span>
+        </button>
+      )}
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Notificações no aparelho"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-300">
+            Receba um alerta automático neste aparelho sempre que um cliente
+            realizar um novo agendamento.
+          </p>
+
+          {pushState === "unconfigured" && (
+            <p className="rounded-xl border border-gold-500/40 bg-gold-500/10 p-3 text-xs leading-relaxed text-gold-400">
+              Para funcionar em produção, adicione as chaves{" "}
+              <code>NEXT_PUBLIC_VAPID_PUBLIC_KEY</code> e{" "}
+              <code>VAPID_PRIVATE_KEY</code> na Vercel e faça{" "}
+              <strong>Redeploy</strong>.
+            </p>
+          )}
+
+          {pushState === "unsupported" && (
+            <p className="rounded-xl border border-border-subtle bg-background p-3 text-xs text-zinc-300">
+              No iPhone, abra o app pelo ícone salvo na{" "}
+              <strong>Tela de Início</strong> (via Safari) para ativar
+              notificações push.
+            </p>
+          )}
+
+          {pushState === "denied" && (
+            <p className="rounded-xl border border-crimson-700/60 bg-crimson-900/40 p-3 text-xs text-red-200">
+              As notificações estão bloqueadas nas permissões deste navegador.
+              Ative nas configurações do site e tente novamente.
+            </p>
+          )}
+
+          {feedback && (
+            <p className="rounded-xl border border-gold-500/35 bg-background px-3 py-2 text-xs text-gold-400">
+              {feedback}
+            </p>
+          )}
+
+          <div className="space-y-2.5">
+            {isEnabled ? (
+              <>
+                <Button
+                  size="lg"
+                  fullWidth
+                  disabled={busy}
+                  onClick={sendTest}
+                >
+                  <BellRing className="h-4 w-4" />
+                  {busy ? "Enviando..." : "Enviar notificação de teste"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  fullWidth
+                  disabled={busy}
+                  onClick={disable}
+                >
+                  <BellOff className="h-4 w-4" />
+                  Desativar neste aparelho
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="lg"
+                fullWidth
+                disabled={
+                  busy ||
+                  pushState === "unconfigured" ||
+                  pushState === "unsupported" ||
+                  pushState === "denied"
+                }
+                onClick={enable}
+              >
+                <Bell className="h-4 w-4" />
+                {busy ? "Ativando..." : "Ativar notificações neste aparelho"}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }

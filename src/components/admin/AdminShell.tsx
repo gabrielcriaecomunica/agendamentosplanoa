@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { PushNotificationMenuButton } from "@/components/admin/PushNotificationBanner";
 import { Button } from "@/components/ui/Button";
 import { useBarbershop } from "@/context/BarbershopContext";
 
@@ -162,6 +163,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="space-y-1.5 border-t border-border-subtle p-3">
+          <PushNotificationMenuButton variant="sidebar" />
           <Link
             href="/"
             className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-zinc-300 hover:bg-white/5"
@@ -188,6 +190,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <BrandLogo size="compact" />
           </Link>
           <div className="flex items-center gap-2">
+            <PushNotificationMenuButton variant="mobile-top" />
             <Link
               href="/"
               className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-zinc-300"
