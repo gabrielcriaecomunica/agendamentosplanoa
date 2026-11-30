@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Cinzel, Great_Vibes, Plus_Jakarta_Sans } from "next/font/google";
 import { BarbershopProvider } from "@/context/BarbershopContext";
 import { BookingProvider } from "@/context/BookingContext";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -55,7 +56,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full bg-background text-foreground flex flex-col">
         <BarbershopProvider>
-          <BookingProvider>{children}</BookingProvider>
+          <BookingProvider>
+            <PullToRefresh>{children}</PullToRefresh>
+          </BookingProvider>
         </BarbershopProvider>
       </body>
     </html>

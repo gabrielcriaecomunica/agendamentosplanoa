@@ -37,6 +37,7 @@ html {
   background-color: #09090b;
   color: #f5f2eb;
   -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
 }
 
 body {
