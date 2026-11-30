@@ -315,12 +315,26 @@ insert into public.barbershop_settings (
   neighborhood = excluded.neighborhood;
 
 insert into public.services (id, name, description, duration_minutes, price_cents, active, display_order) values
-  ('srv-corte', 'Corte Tradicional ou Degradê', 'Acabamento na navalha, lavagem e finalização.', 40, 5500, true, 1),
-  ('srv-barba', 'Barba Completa na Navalha', 'Toalha quente, alinhamento preciso e pós-barba.', 30, 4000, true, 2),
-  ('srv-combo', 'Combo Plano A (Corte + Barba)', 'Experiência completa de corte, barba e sobrancelha.', 60, 8500, true, 3),
-  ('srv-maquina', 'Corte na Máquina', 'Corte uniforme com acabamento limpo na navalha.', 25, 3500, true, 4),
-  ('srv-sobrancelha', 'Sobrancelha na Navalha', 'Design discreto e limpeza dos fios.', 15, 2000, true, 5)
-on conflict (id) do nothing;
+  ('srv-corte', 'Cabelo', 'Corte tradicional ou degradê com finalização.', 40, 4000, true, 1),
+  ('srv-barba', 'Barba', 'Alinhamento completo e acabamento na navalha.', 30, 3500, true, 2),
+  ('srv-sobrancelha', 'Sobrancelha', 'Design discreto e limpeza dos fios na navalha.', 15, 1500, true, 3),
+  ('srv-combo', 'Cabelo e barba', 'Combo completo de corte e barba.', 60, 7000, true, 4),
+  ('srv-combo-completo', 'Cabelo, barba e sobrancelha', 'Pacote completo de cabelo, barba e sobrancelha.', 60, 8000, true, 5),
+  ('srv-limpeza-pele', 'Limpeza de pele', 'Higienização facial para renovação e cuidado da pele.', 30, 3500, true, 6),
+  ('srv-cera-ouvido', 'Depilação com cera ouvido', 'Remoção rápida e higiênica dos pelos do ouvido.', 15, 1500, true, 7),
+  ('srv-cera-nariz', 'Depilação com cera nariz', 'Remoção rápida e higiênica dos pelos do nariz.', 15, 1500, true, 8)
+on conflict (id) do update set
+  name = excluded.name,
+  description = excluded.description,
+  duration_minutes = excluded.duration_minutes,
+  price_cents = excluded.price_cents,
+  active = excluded.active,
+  display_order = excluded.display_order;
+
+delete from public.services
+where id = 'srv-maquina'
+  and not exists (select 1 from public.appointments where service_id = 'srv-maquina');
+update public.services set active = false where id = 'srv-maquina';
 
 insert into public.barbers (id, name, role, specialty, active, avatar_initials) values
   ('brb-felipe', 'Felipe', 'Barbeiro', 'Cortes clássicos, degradê e barba na navalha', true, 'FE')
