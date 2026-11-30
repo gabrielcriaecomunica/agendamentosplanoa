@@ -155,12 +155,14 @@ insert into public.barbershop_settings (
   'default',
   'Barbearia Plano A',
   'Cortes clássicos, navalha e precisão',
-  'Av. Central, 480 — Sala 02',
-  'Centro',
+  'R. Dr. Pedro Rangel, 548',
+  'São João, Itajaí - SC, 88304-430',
   '(11) 98420-1010',
   '5511984201010',
   30
-) on conflict (id) do nothing;
+) on conflict (id) do update set
+  address = excluded.address,
+  neighborhood = excluded.neighborhood;
 
 insert into public.services (id, name, description, duration_minutes, price_cents, active, display_order) values
   ('srv-corte', 'Corte Tradicional ou Degradê', 'Acabamento na navalha, lavagem e finalização.', 40, 5500, true, 1),
@@ -171,9 +173,7 @@ insert into public.services (id, name, description, duration_minutes, price_cent
 on conflict (id) do nothing;
 
 insert into public.barbers (id, name, role, specialty, active, avatar_initials) values
-  ('brb-gabriel', 'Gabriel Martins', 'Barbeiro Fundador', 'Degradê, navalhado e barba clássica', true, 'GM'),
-  ('brb-rafael', 'Rafael Costa', 'Barbeiro Sênior', 'Tesoura, social e acabamento', true, 'RC'),
-  ('brb-lucas', 'Lucas Ferreira', 'Barbeiro', 'Fade americano e freestyle', true, 'LF')
+  ('brb-felipe', 'Felipe', 'Barbeiro', 'Cortes clássicos, degradê e barba na navalha', true, 'FE')
 on conflict (id) do nothing;
 
 insert into public.business_hours (day_of_week, day_label, is_open, open_time, close_time, break_start, break_end) values

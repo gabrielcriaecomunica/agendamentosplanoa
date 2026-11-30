@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, Sparkles } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { BookingHeader } from "@/components/booking/BookingHeader";
 import { Button } from "@/components/ui/Button";
 import { useBarbershop } from "@/context/BarbershopContext";
@@ -16,7 +16,9 @@ export default function SelectBarberPage() {
   const activeBarbers = barbers.filter((b) => b.active);
   const selectedService = services.find((s) => s.id === draft.serviceId);
 
-  const hasChoice = draft.anyBarber || Boolean(draft.barberId);
+  const selectedBarber =
+    activeBarbers.find((b) => !draft.anyBarber && b.id === draft.barberId) ??
+    (activeBarbers.length === 1 ? activeBarbers[0] : null);
 
   if (isDraftLoaded && !selectedService) {
     return (
@@ -39,6 +41,12 @@ export default function SelectBarberPage() {
     );
   }
 
+  function handleContinue() {
+    if (!selectedBarber) return;
+    selectBarber(selectedBarber.id, false);
+    router.push("/agendar/horario");
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <BookingHeader
@@ -59,44 +67,8 @@ export default function SelectBarberPage() {
         )}
 
         <div className="space-y-3">
-          {/* Opção Sem preferência */}
-          <button
-            type="button"
-            onClick={() => selectBarber(null, true)}
-            className={`flex w-full items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-              draft.anyBarber
-                ? "border-gold-500 bg-surface-elevated shadow-[0_0_0_1px_rgba(212,175,55,0.45)]"
-                : "border-border-subtle bg-surface hover:border-zinc-700"
-            }`}
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-gold-500/50 bg-navy-900 text-gold-400">
-                <Sparkles className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-base font-semibold text-foreground">
-                  Qualquer barbeiro disponível
-                </p>
-                <p className="mt-0.5 text-xs text-zinc-400">
-                  Mostra todos os horários livres da equipe
-                </p>
-              </div>
-            </div>
-
-            <div
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
-                draft.anyBarber
-                  ? "border-gold-500 bg-gold-500 text-background"
-                  : "border-zinc-600"
-              }`}
-            >
-              {draft.anyBarber && <Check className="h-4 w-4 stroke-[2.5]" />}
-            </div>
-          </button>
-
-          {/* Barbeiros da equipe */}
           {activeBarbers.map((barber) => {
-            const isSelected = !draft.anyBarber && draft.barberId === barber.id;
+            const isSelected = selectedBarber?.id === barber.id;
             return (
               <button
                 key={barber.id}
@@ -145,17 +117,14 @@ export default function SelectBarberPage() {
           <div className="min-w-0">
             <p className="text-xs text-zinc-400">Profissional</p>
             <p className="truncate text-sm font-semibold text-foreground">
-              {draft.anyBarber
-                ? "Qualquer disponível"
-                : activeBarbers.find((b) => b.id === draft.barberId)?.name ??
-                  "Selecione uma opção"}
+              {selectedBarber?.name ?? "Selecione uma opção"}
             </p>
           </div>
 
           <Button
             size="lg"
-            disabled={!hasChoice}
-            onClick={() => router.push("/agendar/horario")}
+            disabled={!selectedBarber}
+            onClick={handleContinue}
             className="shrink-0"
           >
             Continuar

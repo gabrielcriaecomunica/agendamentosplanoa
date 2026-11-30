@@ -42,7 +42,7 @@ import type {
   Service,
 } from "@/types/database";
 
-const STORAGE_KEY = "planoa_barbershop_store_v1";
+const STORAGE_KEY = "planoa_barbershop_store_v2";
 const FALLBACK_ANCHOR_DATE = "2026-11-27";
 
 export type SupabaseStatus =
