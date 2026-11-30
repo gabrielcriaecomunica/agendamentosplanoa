@@ -24,6 +24,7 @@ export default function ClientDetailsPage() {
 
   const [name, setName] = useState(draft.clientName);
   const [phone, setPhone] = useState(draft.clientPhone);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const selectedService = services.find((s) => s.id === draft.serviceId);
@@ -55,7 +56,7 @@ export default function ClientDetailsPage() {
     );
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedService || !draft.date || !draft.startTime || !assignedBarber) {
       return;
@@ -73,8 +74,9 @@ export default function ClientDetailsPage() {
 
     setError("");
     setClientInfo(name.trim(), phone.trim());
+    setSubmitting(true);
 
-    const created = createAppointment({
+    const res = await createAppointment({
       serviceId: selectedService.id,
       barberId: draft.anyBarber ? null : draft.barberId,
       assignedBarberId: assignedBarber.id,
@@ -84,7 +86,16 @@ export default function ClientDetailsPage() {
       clientPhone: phone.trim(),
     });
 
-    setConfirmedAppointment(created);
+    setSubmitting(false);
+
+    if (res.error || !res.appointment) {
+      setError(
+        res.error ?? "Não foi possível confirmar o agendamento. Tente novamente."
+      );
+      return;
+    }
+
+    setConfirmedAppointment(res.appointment);
     router.push("/agendar/confirmacao");
   }
 
@@ -187,9 +198,9 @@ export default function ClientDetailsPage() {
           )}
 
           <div className="pt-2">
-            <Button type="submit" size="lg" fullWidth>
+            <Button type="submit" size="lg" fullWidth disabled={submitting}>
               <CheckCircle2 className="h-5 w-5" />
-              Confirmar agendamento
+              {submitting ? "Confirmando..." : "Confirmar agendamento"}
             </Button>
           </div>
         </form>

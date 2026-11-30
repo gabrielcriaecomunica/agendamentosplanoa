@@ -93,7 +93,7 @@ interface BarbershopContextValue extends BarbershopSnapshot {
     startTime: string;
     clientName: string;
     clientPhone: string;
-  }) => Appointment;
+  }) => Promise<{ appointment?: Appointment; error?: string }>;
   updateAppointmentStatus: (id: string, status: AppointmentStatus) => void;
   updateBusinessHour: (dayOfWeek: number, patch: Partial<BusinessHour>) => void;
   updateSlotInterval: (minutes: number) => void;
@@ -487,7 +487,7 @@ export function BarbershopProvider({
   }, []);
 
   const createAppointment = useCallback(
-    (input: {
+    async (input: {
       serviceId: string;
       barberId: string | null;
       assignedBarberId: string;
@@ -495,7 +495,7 @@ export function BarbershopProvider({
       startTime: string;
       clientName: string;
       clientPhone: string;
-    }): Appointment => {
+    }): Promise<{ appointment?: Appointment; error?: string }> => {
       const current = initClientSnapshot();
       const service = current.services.find((s) => s.id === input.serviceId);
       const duration = service?.durationMinutes ?? 30;
@@ -517,6 +517,24 @@ export function BarbershopProvider({
         createdAt: new Date().toISOString(),
       };
 
+      if (supabaseConfig.isConfigured) {
+        const res = await dbInsertAppointment(created);
+        if (res?.error) {
+          handleSupabaseWriteResult(res);
+          return {
+            error:
+              "Não foi possível registrar o agendamento no momento. Tente novamente.",
+          };
+        }
+
+        void fetch("/api/push/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ appointmentId: created.id }),
+          keepalive: true,
+        }).catch(() => undefined);
+      }
+
       if (current.supabaseStatus === "connected" && !current.isAuthenticated) {
         setSnapshot({
           occupiedSlots: [
@@ -536,21 +554,7 @@ export function BarbershopProvider({
         }));
       }
 
-      if (current.supabaseStatus === "connected") {
-        void dbInsertAppointment(created).then((res) => {
-          handleSupabaseWriteResult(res);
-          if (!res?.error) {
-            void fetch("/api/push/notify", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ appointmentId: created.id }),
-              keepalive: true,
-            }).catch(() => undefined);
-          }
-        });
-      }
-
-      return created;
+      return { appointment: created };
     },
     []
   );

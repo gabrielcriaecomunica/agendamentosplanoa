@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { useBarbershop } from "@/context/BarbershopContext";
 
@@ -21,6 +21,7 @@ function hasScrolledParent(target: EventTarget | null): boolean {
 
 export function PullToRefresh({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { refreshFromSupabase } = useBarbershop();
 
   const [pullDistance, setPullDistance] = useState(0);
@@ -74,6 +75,10 @@ export function PullToRefresh({ children }: { children: React.ReactNode }) {
       setPullDistance(52);
       try {
         await refreshFromSupabase();
+        if (pathname.startsWith("/admin")) {
+          window.location.reload();
+          return;
+        }
         router.refresh();
       } finally {
         setTimeout(() => {

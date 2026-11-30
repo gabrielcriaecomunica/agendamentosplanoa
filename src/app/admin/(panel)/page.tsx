@@ -218,24 +218,41 @@ export default function AdminDashboardPage() {
       </section>
 
       {/* Próximos agendamentos (dias futuros) */}
-      {upcomingAppointments.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
-              Próximos agendamentos
-            </h2>
-            <span className="text-xs font-medium text-gold-400">
-              {upcomingAppointments.length} agendado(s)
-            </span>
-          </div>
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
+            Próximos agendamentos
+          </h2>
+          <Link
+            href="/admin/agendamentos"
+            className="text-xs font-medium text-gold-400 hover:underline"
+          >
+            {upcomingAppointments.length} agendado(s)
+          </Link>
+        </div>
 
+        {upcomingAppointments.length === 0 ? (
+          <div className="rounded-2xl border border-border-subtle bg-surface p-6 text-center">
+            <p className="text-sm text-zinc-400">
+              Nenhum agendamento futuro em aberto.
+            </p>
+            {appointments.length > 0 && (
+              <Link
+                href="/admin/agendamentos"
+                className="mt-2 inline-block text-xs font-semibold text-gold-400 hover:underline"
+              >
+                Ver histórico completo ({appointments.length})
+              </Link>
+            )}
+          </div>
+        ) : (
           <div className="space-y-2.5">
             {upcomingAppointments
-              .slice(0, 10)
+              .slice(0, 15)
               .map((appt) => renderAppointmentCard(appt, true))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   );
 }
