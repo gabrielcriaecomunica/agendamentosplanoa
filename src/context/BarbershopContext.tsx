@@ -525,7 +525,17 @@ export function BarbershopProvider({
       }
 
       if (current.supabaseStatus === "connected") {
-        void dbInsertAppointment(created).then(handleSupabaseWriteResult);
+        void dbInsertAppointment(created).then((res) => {
+          handleSupabaseWriteResult(res);
+          if (!res?.error) {
+            void fetch("/api/push/notify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ appointmentId: created.id }),
+              keepalive: true,
+            }).catch(() => undefined);
+          }
+        });
       }
 
       return created;

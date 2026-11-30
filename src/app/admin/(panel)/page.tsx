@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { PushNotificationBanner } from "@/components/admin/PushNotificationBanner";
 import { useBarbershop } from "@/context/BarbershopContext";
 import { formatCurrencyBRL, formatDateLongBR } from "@/lib/formatters";
 
@@ -72,6 +73,8 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Resumo objetivo */}
+      <PushNotificationBanner />
+
       <section className="grid grid-cols-3 gap-2.5 sm:gap-4">
         <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-4">
           <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">

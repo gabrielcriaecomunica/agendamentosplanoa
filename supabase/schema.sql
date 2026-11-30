@@ -83,6 +83,24 @@ create table if not exists public.admin_users (
   created_at timestamptz not null default now()
 );
 
+-- Dispositivos autorizados do admin para receber notificações Push
+create table if not exists public.push_subscriptions (
+  id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  endpoint text not null unique,
+  p256dh text not null,
+  auth text not null,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+
+-- Segredos internos (sem qualquer acesso via API pública ou autenticada)
+create table if not exists public.private_secrets (
+  key text primary key,
+  value text not null,
+  updated_at timestamptz not null default now()
+);
+
 create index if not exists idx_appointments_date on public.appointments(date);
 create index if not exists idx_appointments_assigned_barber on public.appointments(assigned_barber_id, date);
 create index if not exists idx_blocked_slots_date on public.blocked_slots(date);
@@ -121,6 +139,9 @@ grant select, insert, update, delete on public.appointments to authenticated;
 -- Lista de administradores: somente leitura da própria linha por usuário autenticado
 grant select on public.admin_users to authenticated;
 
+-- Assinaturas de notificação push: somente administrador autenticado (zero acesso anon)
+grant select, insert, delete on public.push_subscriptions to authenticated;
+
 alter table public.barbershop_settings enable row level security;
 alter table public.services enable row level security;
 alter table public.barbers enable row level security;
@@ -128,12 +149,21 @@ alter table public.business_hours enable row level security;
 alter table public.blocked_slots enable row level security;
 alter table public.appointments enable row level security;
 alter table public.admin_users enable row level security;
+alter table public.push_subscriptions enable row level security;
+alter table public.private_secrets enable row level security;
 
 -- admin_users: somente o próprio admin autenticado lê sua linha; escrita bloqueada pela API
 drop policy if exists "Admin read own authorization" on public.admin_users;
 create policy "Admin read own authorization" on public.admin_users
   for select to authenticated
   using (auth.uid() = user_id);
+
+-- push_subscriptions: apenas o admin autenticado (auth.uid()) gerencia seus aparelhos
+drop policy if exists "Admin manage own push subscriptions" on public.push_subscriptions;
+create policy "Admin manage own push subscriptions" on public.push_subscriptions
+  for all to authenticated
+  using (public.is_admin() and auth.uid() = user_id)
+  with check (public.is_admin() and auth.uid() = user_id);
 
 -- Leitura pública apenas do catálogo, endereço, expediente e bloqueios
 drop policy if exists "Public read settings" on public.barbershop_settings;
@@ -296,6 +326,67 @@ $$;
 
 revoke all on function public.get_my_appointment(text, text) from public;
 grant execute on function public.get_my_appointment(text, text) to anon, authenticated;
+
+-- 3) Retorna aparelhos do admin apenas para o servidor Vercel autenticado com VAPID_PRIVATE_KEY
+create or replace function public.get_push_targets_for_new_appointment(
+  p_dispatch_secret text,
+  p_appointment_id text
+)
+returns table (
+  endpoint text,
+  p256dh text,
+  auth text,
+  client_name text,
+  date date,
+  start_time text,
+  service_name text
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select
+    ps.endpoint,
+    ps.p256dh,
+    ps.auth,
+    a.client_name,
+    a.date,
+    a.start_time,
+    s.name as service_name
+  from public.private_secrets sec
+  join public.appointments a on a.id = p_appointment_id
+  join public.services s on s.id = a.service_id
+  join public.push_subscriptions ps on true
+  where sec.key = 'push_dispatch_secret'
+    and sec.value = p_dispatch_secret
+    and a.status in ('pending', 'confirmed');
+$$;
+
+revoke all on function public.get_push_targets_for_new_appointment(text, text) from public;
+grant execute on function public.get_push_targets_for_new_appointment(text, text) to anon, authenticated;
+
+-- 4) Remove inscrição expirada (410/404) apenas mediante segredo do servidor
+create or replace function public.cleanup_stale_push_subscription(
+  p_dispatch_secret text,
+  p_endpoint text
+)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  delete from public.push_subscriptions ps
+  where ps.endpoint = p_endpoint
+    and exists (
+      select 1
+      from public.private_secrets sec
+      where sec.key = 'push_dispatch_secret'
+        and sec.value = p_dispatch_secret
+    );
+$$;
+
+revoke all on function public.cleanup_stale_push_subscription(text, text) from public;
+grant execute on function public.cleanup_stale_push_subscription(text, text) to anon, authenticated;
 
 -- 5. Dados iniciais da Barbearia Plano A -------------------------------------
 
