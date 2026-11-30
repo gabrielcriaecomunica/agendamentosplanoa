@@ -175,9 +175,17 @@ export function usePushNotifications() {
 
     setBusy(true);
     try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) return;
+      // Atualiza sessão caso o token JWT tenha expirado enquanto o app ficou em segundo plano
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      let token = refreshed.session?.access_token;
+      if (!token) {
+        const { data } = await supabase.auth.getSession();
+        token = data.session?.access_token;
+      }
+      if (!token) {
+        setFeedback("Sessão expirada. Saia e entre novamente no painel.");
+        return;
+      }
 
       const res = await fetch("/api/push/test", {
         method: "POST",
@@ -185,12 +193,17 @@ export function usePushNotifications() {
           Authorization: `Bearer ${token}`,
         },
       });
-      const body = (await res.json()) as { ok?: boolean; message?: string };
+      const body = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+      };
       if (res.ok && body.ok) {
         setFeedback("Notificação de teste enviada!");
       } else {
         setFeedback(body.message ?? "Não foi possível enviar o teste.");
       }
+    } catch {
+      setFeedback("Erro de conexão ao enviar o teste.");
     } finally {
       setBusy(false);
     }
