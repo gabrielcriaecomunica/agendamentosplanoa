@@ -26,6 +26,7 @@ export interface Barber {
   specialty: string;
   active: boolean;
   avatarInitials: string;
+  avatarUrl?: string;
 }
 
 export interface Appointment {

@@ -36,8 +36,11 @@ create table if not exists public.barbers (
   specialty text not null default '',
   active boolean not null default true,
   avatar_initials text not null,
+  avatar_url text,
   created_at timestamptz not null default now()
 );
+
+alter table public.barbers add column if not exists avatar_url text;
 
 create table if not exists public.business_hours (
   day_of_week integer primary key check (day_of_week between 0 and 6),

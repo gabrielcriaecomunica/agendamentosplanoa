@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronRight } from "lucide-react";
+import { BarberAvatar } from "@/components/brand/BarberAvatar";
 import { BookingHeader } from "@/components/booking/BookingHeader";
 import { Button } from "@/components/ui/Button";
 import { useBarbershop } from "@/context/BarbershopContext";
@@ -81,9 +82,11 @@ export default function SelectBarberPage() {
                 }`}
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-gold-500/50 bg-background font-display text-sm font-bold text-gold-400">
-                    {barber.avatarInitials}
-                  </div>
+                  <BarberAvatar
+                    name={barber.name}
+                    initials={barber.avatarInitials}
+                    avatarUrl={barber.avatarUrl}
+                  />
                   <div className="min-w-0">
                     <p className="text-base font-semibold text-foreground">
                       {barber.name}

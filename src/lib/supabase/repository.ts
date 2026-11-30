@@ -28,6 +28,7 @@ interface BarberRow {
   specialty: string;
   active: boolean;
   avatar_initials: string;
+  avatar_url: string | null;
 }
 
 interface BusinessHourRow {
@@ -104,6 +105,7 @@ function mapBarberFromRow(r: BarberRow): Barber {
     specialty: r.specialty,
     active: r.active,
     avatarInitials: r.avatar_initials,
+    avatarUrl: r.avatar_url ?? undefined,
   };
 }
 
@@ -422,6 +424,7 @@ export async function dbUpsertBarber(barber: Barber) {
     specialty: barber.specialty,
     active: barber.active,
     avatar_initials: barber.avatarInitials,
+    avatar_url: barber.avatarUrl ?? null,
   });
 }
 

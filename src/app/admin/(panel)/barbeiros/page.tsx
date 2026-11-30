@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Camera, Pencil, Plus, Trash2, X } from "lucide-react";
+import { BarberAvatar } from "@/components/brand/BarberAvatar";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useBarbershop } from "@/context/BarbershopContext";
+import { getInitials } from "@/lib/formatters";
+import { resizeImageToDataUrl } from "@/lib/image-resize";
 import type { Barber } from "@/types/database";
 
 export default function AdminBarbersPage() {
@@ -16,12 +19,17 @@ export default function AdminBarbersPage() {
   const [name, setName] = useState("");
   const [role, setRole] = useState("Barbeiro");
   const [specialty, setSpecialty] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(undefined);
+  const [photoError, setPhotoError] = useState("");
+  const [processingPhoto, setProcessingPhoto] = useState(false);
 
   function openCreate() {
     setEditing(null);
     setName("");
     setRole("Barbeiro");
     setSpecialty("");
+    setAvatarUrl(undefined);
+    setPhotoError("");
     setModalOpen(true);
   }
 
@@ -30,7 +38,25 @@ export default function AdminBarbersPage() {
     setName(barber.name);
     setRole(barber.role);
     setSpecialty(barber.specialty);
+    setAvatarUrl(barber.avatarUrl);
+    setPhotoError("");
     setModalOpen(true);
+  }
+
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoError("");
+    setProcessingPhoto(true);
+    try {
+      const dataUrl = await resizeImageToDataUrl(file, 280);
+      setAvatarUrl(dataUrl);
+    } catch {
+      setPhotoError("Não foi possível carregar essa imagem. Tente outra foto.");
+    } finally {
+      setProcessingPhoto(false);
+      e.target.value = "";
+    }
   }
 
   function handleSave(e: React.FormEvent) {
@@ -42,6 +68,7 @@ export default function AdminBarbersPage() {
         name: name.trim(),
         role: role.trim() || "Barbeiro",
         specialty: specialty.trim(),
+        avatarUrl,
       });
     } else {
       addBarber({
@@ -49,6 +76,7 @@ export default function AdminBarbersPage() {
         role: role.trim() || "Barbeiro",
         specialty: specialty.trim(),
         active: true,
+        avatarUrl,
       });
     }
 
@@ -81,9 +109,11 @@ export default function AdminBarbersPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-gold-500/50 bg-background font-display text-sm font-bold text-gold-400">
-                  {barber.avatarInitials}
-                </div>
+                <BarberAvatar
+                  name={barber.name}
+                  initials={barber.avatarInitials}
+                  avatarUrl={barber.avatarUrl}
+                />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="truncate text-base font-semibold text-foreground">
@@ -126,7 +156,7 @@ export default function AdminBarbersPage() {
                 className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border-subtle bg-background px-3 text-xs font-medium text-zinc-200 hover:border-gold-500/40 cursor-pointer"
               >
                 <Pencil className="h-3.5 w-3.5 text-gold-400" />
-                Editar
+                Editar / Foto
               </button>
               <button
                 type="button"
@@ -147,6 +177,51 @@ export default function AdminBarbersPage() {
         title={editing ? "Editar barbeiro" : "Novo barbeiro"}
       >
         <form onSubmit={handleSave} className="space-y-4">
+          {/* Foto do barbeiro */}
+          <div className="rounded-2xl border border-border-subtle bg-background/70 p-4">
+            <label className="mb-3 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+              Foto do barbeiro
+            </label>
+            <div className="flex items-center gap-4">
+              <BarberAvatar
+                name={name || "Barbeiro"}
+                initials={getInitials(name || "PA")}
+                avatarUrl={avatarUrl}
+                size="lg"
+              />
+              <div className="flex flex-1 flex-wrap gap-2">
+                <label className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-gold-500/50 bg-gold-500/10 px-3.5 text-xs font-semibold text-gold-400 hover:bg-gold-500/20 cursor-pointer">
+                  <Camera className="h-4 w-4" />
+                  {processingPhoto
+                    ? "Carregando..."
+                    : avatarUrl
+                    ? "Trocar foto"
+                    : "Adicionar foto"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoChange}
+                    className="sr-only"
+                  />
+                </label>
+
+                {avatarUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setAvatarUrl(undefined)}
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-border-subtle bg-surface px-3 text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Remover
+                  </button>
+                )}
+              </div>
+            </div>
+            {photoError && (
+              <p className="mt-2 text-xs text-red-300">{photoError}</p>
+            )}
+          </div>
+
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-300">
               Nome completo
@@ -156,7 +231,7 @@ export default function AdminBarbersPage() {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: Bruno Oliveira"
+              placeholder="Ex.: Felipe"
               className="min-h-[46px] w-full rounded-xl border border-border-subtle bg-background px-3.5 text-sm text-foreground focus:border-gold-500 focus:outline-none"
             />
           </div>
@@ -169,7 +244,7 @@ export default function AdminBarbersPage() {
               type="text"
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              placeholder="Ex.: Barbeiro Sênior"
+              placeholder="Ex.: Barbeiro"
               className="min-h-[46px] w-full rounded-xl border border-border-subtle bg-background px-3.5 text-sm text-foreground focus:border-gold-500 focus:outline-none"
             />
           </div>
@@ -182,7 +257,7 @@ export default function AdminBarbersPage() {
               type="text"
               value={specialty}
               onChange={(e) => setSpecialty(e.target.value)}
-              placeholder="Ex.: Degradê, navalhado e barba"
+              placeholder="Ex.: Cortes clássicos, degradê e barba na navalha"
               className="min-h-[46px] w-full rounded-xl border border-border-subtle bg-background px-3.5 text-sm text-foreground focus:border-gold-500 focus:outline-none"
             />
           </div>
@@ -196,7 +271,12 @@ export default function AdminBarbersPage() {
             >
               Cancelar
             </Button>
-            <Button type="submit" size="md" fullWidth>
+            <Button
+              type="submit"
+              size="md"
+              fullWidth
+              disabled={processingPhoto}
+            >
               Salvar
             </Button>
           </div>
