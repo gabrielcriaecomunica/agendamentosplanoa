@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Bell, BellOff, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -13,6 +13,44 @@ export type PushState =
   | "denied"
   | "idle"
   | "enabled";
+
+interface PushSnapshot {
+  pushState: PushState;
+  busy: boolean;
+  feedback: string | null;
+}
+
+const SERVER_PUSH_SNAPSHOT: PushSnapshot = {
+  pushState: "checking",
+  busy: false,
+  feedback: null,
+};
+
+let pushSnapshot: PushSnapshot = { ...SERVER_PUSH_SNAPSHOT };
+const pushListeners = new Set<() => void>();
+let initialized = false;
+
+function setPushSnapshot(patch: Partial<PushSnapshot>) {
+  pushSnapshot = { ...pushSnapshot, ...patch };
+  for (const listener of pushListeners) {
+    listener();
+  }
+}
+
+function subscribePush(cb: () => void): () => void {
+  pushListeners.add(cb);
+  return () => {
+    pushListeners.delete(cb);
+  };
+}
+
+function getClientPushSnapshot(): PushSnapshot {
+  return pushSnapshot;
+}
+
+function getServerPushSnapshot(): PushSnapshot {
+  return SERVER_PUSH_SNAPSHOT;
+}
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -27,68 +65,150 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
-export function usePushNotifications() {
-  const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
-  const [pushState, setPushState] = useState<PushState>("checking");
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+async function saveSubscriptionToSupabase(
+  endpoint: string,
+  p256dh: string,
+  auth: string
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return { ok: false, errorMessage: "Supabase não configurado." };
+  }
 
-  useEffect(() => {
-    let active = true;
+  const { data: refreshed } = await supabase.auth.refreshSession();
+  let userId = refreshed.session?.user?.id;
+  if (!userId) {
+    const { data: sessionData } = await supabase.auth.getSession();
+    userId = sessionData.session?.user?.id;
+  }
 
-    async function inspect() {
-      if (!vapidPublicKey) {
-        if (active) setPushState("unconfigured");
-        return;
-      }
-
-      if (
-        typeof window === "undefined" ||
-        !("serviceWorker" in navigator) ||
-        !("PushManager" in window) ||
-        !("Notification" in window)
-      ) {
-        if (active) setPushState("unsupported");
-        return;
-      }
-
-      if (Notification.permission === "denied") {
-        if (active) setPushState("denied");
-        return;
-      }
-
-      try {
-        const reg = await navigator.serviceWorker.register("/sw.js");
-        const existing = await reg.pushManager.getSubscription();
-        if (active) {
-          setPushState(existing ? "enabled" : "idle");
-        }
-      } catch {
-        if (active) setPushState("unsupported");
-      }
-    }
-
-    void inspect();
-    return () => {
-      active = false;
+  if (!userId) {
+    return {
+      ok: false,
+      errorMessage: "Sessão expirada. Saia e entre novamente no painel.",
     };
-  }, [vapidPublicKey]);
+  }
 
-  const enable = useCallback(async () => {
-    setFeedback(null);
-    const supabase = getSupabaseClient();
-    if (!supabase || !vapidPublicKey) {
-      setFeedback("Chaves VAPID ainda não configuradas na Vercel.");
+  // Usa DELETE + INSERT para não depender de privilégio UPDATE em ON CONFLICT
+  await supabase
+    .from("push_subscriptions")
+    .delete()
+    .eq("endpoint", endpoint);
+
+  const { error } = await supabase.from("push_subscriptions").insert({
+    id: `sub-${Date.now()}`,
+    user_id: userId,
+    endpoint,
+    p256dh,
+    auth,
+    user_agent: navigator.userAgent.slice(0, 180),
+  });
+
+  if (error) {
+    return { ok: false, errorMessage: error.message };
+  }
+
+  return { ok: true };
+}
+
+async function inspectPushStatus() {
+  const vapidPublicKey = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "").trim();
+  if (!vapidPublicKey) {
+    setPushSnapshot({ pushState: "unconfigured" });
+    return;
+  }
+
+  if (
+    typeof window === "undefined" ||
+    !("serviceWorker" in navigator) ||
+    !("PushManager" in window) ||
+    !("Notification" in window)
+  ) {
+    setPushSnapshot({ pushState: "unsupported" });
+    return;
+  }
+
+  if (Notification.permission === "denied") {
+    setPushSnapshot({ pushState: "denied" });
+    return;
+  }
+
+  try {
+    const reg = await navigator.serviceWorker.register("/sw.js");
+    const existing = await reg.pushManager.getSubscription();
+    if (!existing) {
+      setPushSnapshot({ pushState: "idle" });
       return;
     }
 
-    setBusy(true);
+    // Só marca como ativo se o registro existir no Supabase também
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { data } = await supabase
+        .from("push_subscriptions")
+        .select("id")
+        .eq("endpoint", existing.endpoint)
+        .maybeSingle();
+
+      if (data?.id) {
+        setPushSnapshot({ pushState: "enabled" });
+        return;
+      }
+
+      const json = existing.toJSON();
+      const p256dh = json.keys?.p256dh ?? "";
+      const auth = json.keys?.auth ?? "";
+      if (p256dh && auth) {
+        const saved = await saveSubscriptionToSupabase(
+          existing.endpoint,
+          p256dh,
+          auth
+        );
+        if (saved.ok) {
+          setPushSnapshot({ pushState: "enabled" });
+          return;
+        }
+      }
+    }
+
+    setPushSnapshot({ pushState: "idle" });
+  } catch {
+    setPushSnapshot({ pushState: "unsupported" });
+  }
+}
+
+export function usePushNotifications() {
+  const vapidPublicKey = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "").trim();
+  const snapshot = useSyncExternalStore(
+    subscribePush,
+    getClientPushSnapshot,
+    getServerPushSnapshot
+  );
+
+  useEffect(() => {
+    if (!initialized) {
+      initialized = true;
+      void inspectPushStatus();
+    }
+  }, []);
+
+  const enable = useCallback(async () => {
+    setPushSnapshot({ feedback: null });
+    if (!vapidPublicKey) {
+      setPushSnapshot({
+        feedback: "Chaves VAPID ainda não configuradas na Vercel.",
+      });
+      return;
+    }
+
+    setPushSnapshot({ busy: true });
     try {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
-        setPushState(permission === "denied" ? "denied" : "idle");
-        setFeedback("Permissão de notificação não concedida.");
-        setBusy(false);
+        setPushSnapshot({
+          pushState: permission === "denied" ? "denied" : "idle",
+          feedback: "Permissão de notificação não concedida.",
+        });
         return;
       }
 
@@ -109,45 +229,43 @@ export function usePushNotifications() {
       const p256dh = json.keys?.p256dh ?? "";
       const auth = json.keys?.auth ?? "";
 
-      const { data: sessionData } = await supabase.auth.getSession();
-      const userId = sessionData.session?.user?.id;
-      if (!userId || !json.endpoint || !p256dh || !auth) {
-        setFeedback("Não foi possível registrar este aparelho.");
-        setBusy(false);
+      if (!json.endpoint || !p256dh || !auth) {
+        setPushSnapshot({
+          feedback: "Não foi possível obter os dados de notificação do aparelho.",
+        });
         return;
       }
 
-      const { error } = await supabase.from("push_subscriptions").upsert(
-        {
-          id: `sub-${Date.now()}`,
-          user_id: userId,
-          endpoint: json.endpoint,
-          p256dh,
-          auth,
-          user_agent: navigator.userAgent.slice(0, 180),
-        },
-        { onConflict: "endpoint" }
+      const saved = await saveSubscriptionToSupabase(
+        json.endpoint,
+        p256dh,
+        auth
       );
 
-      if (error) {
-        setFeedback(
-          "Execute o SQL da tabela push_subscriptions no Supabase para salvar este aparelho."
-        );
+      if (!saved.ok) {
+        setPushSnapshot({
+          pushState: "idle",
+          feedback:
+            saved.errorMessage ?? "Não foi possível salvar no Supabase.",
+        });
       } else {
-        setPushState("enabled");
-        setFeedback("Notificações ativadas neste aparelho.");
+        setPushSnapshot({
+          pushState: "enabled",
+          feedback: "Notificações ativadas neste aparelho!",
+        });
       }
     } catch {
-      setFeedback("Erro ao ativar notificações neste navegador.");
+      setPushSnapshot({
+        feedback: "Erro ao ativar notificações neste navegador.",
+      });
     } finally {
-      setBusy(false);
+      setPushSnapshot({ busy: false });
     }
   }, [vapidPublicKey]);
 
   const disable = useCallback(async () => {
-    setFeedback(null);
+    setPushSnapshot({ feedback: null, busy: true });
     const supabase = getSupabaseClient();
-    setBusy(true);
     try {
       const reg = await navigator.serviceWorker.getRegistration("/sw.js");
       const subscription = await reg?.pushManager.getSubscription();
@@ -161,21 +279,24 @@ export function usePushNotifications() {
             .eq("endpoint", endpoint);
         }
       }
-      setPushState("idle");
-      setFeedback("Notificações desativadas neste aparelho.");
+      setPushSnapshot({
+        pushState: "idle",
+        feedback: "Notificações desativadas neste aparelho.",
+      });
     } finally {
-      setBusy(false);
+      setPushSnapshot({ busy: false });
     }
   }, []);
 
   const sendTest = useCallback(async () => {
-    setFeedback(null);
+    setPushSnapshot({ feedback: null, busy: true });
     const supabase = getSupabaseClient();
-    if (!supabase) return;
+    if (!supabase) {
+      setPushSnapshot({ busy: false });
+      return;
+    }
 
-    setBusy(true);
     try {
-      // Atualiza sessão caso o token JWT tenha expirado enquanto o app ficou em segundo plano
       const { data: refreshed } = await supabase.auth.refreshSession();
       let token = refreshed.session?.access_token;
       if (!token) {
@@ -183,7 +304,9 @@ export function usePushNotifications() {
         token = data.session?.access_token;
       }
       if (!token) {
-        setFeedback("Sessão expirada. Saia e entre novamente no painel.");
+        setPushSnapshot({
+          feedback: "Sessão expirada. Saia e entre novamente no painel.",
+        });
         return;
       }
 
@@ -198,18 +321,27 @@ export function usePushNotifications() {
         message?: string;
       };
       if (res.ok && body.ok) {
-        setFeedback("Notificação de teste enviada!");
+        setPushSnapshot({ feedback: "Notificação de teste enviada!" });
       } else {
-        setFeedback(body.message ?? "Não foi possível enviar o teste.");
+        setPushSnapshot({
+          feedback: body.message ?? "Não foi possível enviar o teste.",
+        });
       }
     } catch {
-      setFeedback("Erro de conexão ao enviar o teste.");
+      setPushSnapshot({ feedback: "Erro de conexão ao enviar o teste." });
     } finally {
-      setBusy(false);
+      setPushSnapshot({ busy: false });
     }
   }, []);
 
-  return { pushState, busy, feedback, enable, disable, sendTest };
+  return {
+    pushState: snapshot.pushState,
+    busy: snapshot.busy,
+    feedback: snapshot.feedback,
+    enable,
+    disable,
+    sendTest,
+  };
 }
 
 export function PushNotificationBanner() {
@@ -225,8 +357,7 @@ export function PushNotificationBanner() {
       <div className="flex items-center gap-3 rounded-2xl border border-gold-500/35 bg-surface px-4 py-3 text-xs text-zinc-300">
         <Bell className="h-4 w-4 shrink-0 text-gold-400" />
         <span>
-          Notificações prontas no código: adicione{" "}
-          <code className="text-gold-400">NEXT_PUBLIC_VAPID_PUBLIC_KEY</code> e{" "}
+          Adicione <code className="text-gold-400">NEXT_PUBLIC_VAPID_PUBLIC_KEY</code> e{" "}
           <code className="text-gold-400">VAPID_PRIVATE_KEY</code> na Vercel e
           faça <strong>Redeploy</strong> para ativar no celular.
         </span>
@@ -292,7 +423,7 @@ export function PushNotificationBanner() {
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface px-4 py-3.5">
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-3 min-w-0 flex-1">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-900 border border-navy-800 text-gold-400">
           <Bell className="h-4 w-4" />
         </div>
@@ -300,7 +431,7 @@ export function PushNotificationBanner() {
           <p className="text-sm font-semibold text-foreground">
             Notificações de novos agendamentos
           </p>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-zinc-400 break-words">
             {feedback ??
               "Receba um aviso neste celular sempre que alguém agendar."}
           </p>
@@ -311,7 +442,7 @@ export function PushNotificationBanner() {
         type="button"
         disabled={busy}
         onClick={enable}
-        className="min-h-[40px] shrink-0 rounded-xl bg-gold-500 px-4 text-xs font-bold text-background hover:bg-gold-400 cursor-pointer disabled:opacity-50"
+        className="min-h-[40px] w-full sm:w-auto shrink-0 rounded-xl bg-gold-500 px-4 text-xs font-bold text-background hover:bg-gold-400 cursor-pointer disabled:opacity-50"
       >
         {busy ? "Ativando..." : "Ativar neste celular"}
       </button>
@@ -337,7 +468,7 @@ export function PushNotificationMenuButton({
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Notificações"
-          className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold cursor-pointer ${
+          className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-semibold cursor-pointer ${
             isEnabled
               ? "border-gold-500/50 bg-gold-500/15 text-gold-400"
               : "border-border-subtle bg-surface text-zinc-200 hover:border-gold-500/40"

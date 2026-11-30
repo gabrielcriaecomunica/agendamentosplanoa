@@ -118,7 +118,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-background lg:flex-row">
       {/* Sidebar Desktop */}
       <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-border-subtle lg:bg-surface">
         <div className="border-b border-border-subtle px-5 py-5">
@@ -185,18 +185,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {/* Coluna principal */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar Mobile */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border-subtle bg-background/95 px-4 py-3 backdrop-blur-md lg:hidden">
-          <Link href="/admin">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border-subtle bg-background/95 px-3 py-2.5 backdrop-blur-md lg:hidden">
+          <Link href="/admin" className="min-w-0 shrink">
             <BrandLogo size="compact" />
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <PushNotificationMenuButton variant="mobile-top" />
             <Link
               href="/"
-              className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-zinc-300"
+              className="inline-flex h-9 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2 text-xs font-medium text-zinc-300"
             >
               <ExternalLink className="h-3.5 w-3.5 text-gold-400" />
-              Site
+              <span>Site</span>
             </Link>
             <button
               type="button"

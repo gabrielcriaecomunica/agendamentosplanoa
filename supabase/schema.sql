@@ -140,7 +140,7 @@ grant select, insert, update, delete on public.appointments to authenticated;
 grant select on public.admin_users to authenticated;
 
 -- Assinaturas de notificação push: somente administrador autenticado (zero acesso anon)
-grant select, insert, delete on public.push_subscriptions to authenticated;
+grant select, insert, update, delete on public.push_subscriptions to authenticated;
 
 alter table public.barbershop_settings enable row level security;
 alter table public.services enable row level security;

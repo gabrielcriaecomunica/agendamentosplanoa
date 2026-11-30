@@ -95,7 +95,7 @@ export function PullToRefresh({ children }: { children: React.ReactNode }) {
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
-      className="relative flex min-h-full flex-1 flex-col"
+      className="relative flex min-h-full w-full max-w-full flex-1 flex-col overflow-x-clip"
     >
       {/* Indicador discreto de Pull-to-Refresh */}
       <div
