@@ -106,7 +106,20 @@ $$;
 revoke all on function public.is_admin() from public;
 grant execute on function public.is_admin() to anon, authenticated;
 
--- 3. Row Level Security (RLS) ------------------------------------------------
+-- 3. Privilégios de tabela + Row Level Security (RLS) -------------------------
+
+grant usage on schema public to anon, authenticated;
+
+-- Catálogo e horários: leitura para cliente, gestão protegida por RLS para admin
+grant select on public.barbershop_settings, public.services, public.barbers, public.business_hours, public.blocked_slots to anon;
+grant select, insert, update, delete on public.barbershop_settings, public.services, public.barbers, public.business_hours, public.blocked_slots to authenticated;
+
+-- Agendamentos: cliente público só tem INSERT (sem SELECT/UPDATE/DELETE)
+grant insert on public.appointments to anon;
+grant select, insert, update, delete on public.appointments to authenticated;
+
+-- Lista de administradores: somente leitura da própria linha por usuário autenticado
+grant select on public.admin_users to authenticated;
 
 alter table public.barbershop_settings enable row level security;
 alter table public.services enable row level security;
