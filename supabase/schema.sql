@@ -398,12 +398,14 @@ insert into public.barbershop_settings (
   'Cortes clássicos, navalha e precisão',
   'R. Dr. Pedro Rangel, 548',
   'São João, Itajaí - SC, 88304-430',
-  '(11) 98420-1010',
-  '5511984201010',
+  '(47) 9703-7143',
+  '554797037143',
   30
 ) on conflict (id) do update set
   address = excluded.address,
-  neighborhood = excluded.neighborhood;
+  neighborhood = excluded.neighborhood,
+  phone = excluded.phone,
+  whatsapp_digits = excluded.whatsapp_digits;
 
 insert into public.services (id, name, description, duration_minutes, price_cents, active, display_order) values
   ('srv-corte', 'Cabelo', 'Corte tradicional ou degradê com finalização.', 40, 4000, true, 1),

@@ -13,8 +13,8 @@ export const DEFAULT_PROFILE: BarbershopProfile = {
   subtitle: "Cortes clássicos, navalha e precisão",
   address: "R. Dr. Pedro Rangel, 548",
   neighborhood: "São João, Itajaí - SC, 88304-430",
-  phone: "(11) 98420-1010",
-  whatsappDigits: "5511984201010",
+  phone: "(47) 9703-7143",
+  whatsappDigits: "554797037143",
   slotIntervalMinutes: 30,
 };
 
