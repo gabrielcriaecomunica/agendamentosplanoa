@@ -122,7 +122,7 @@ function mapHourFromRow(r: BusinessHourRow): BusinessHour {
 function mapBlockFromRow(r: BlockedSlotRow): BlockedSlot {
   return {
     id: r.id,
-    date: r.date,
+    date: r.date.slice(0, 10),
     barberId: r.barber_id,
     allDay: r.all_day,
     startTime: r.start_time ?? undefined,
@@ -138,7 +138,7 @@ function mapAppointmentFromRow(r: AppointmentRow): Appointment {
     serviceId: r.service_id,
     barberId: r.barber_id,
     assignedBarberId: r.assigned_barber_id,
-    date: r.date,
+    date: r.date.slice(0, 10),
     startTime: r.start_time,
     endTime: r.end_time,
     clientName: r.client_name,
@@ -295,7 +295,7 @@ export async function fetchBarbershopFromSupabase(): Promise<
     if (!occRes.error && Array.isArray(occRes.data)) {
       occupiedSlots = (occRes.data as OccupiedSlotRow[]).map((r) => ({
         assignedBarberId: r.assigned_barber_id,
-        date: r.date,
+        date: r.date.slice(0, 10),
         startTime: r.start_time,
         endTime: r.end_time,
       }));

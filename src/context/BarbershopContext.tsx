@@ -357,14 +357,26 @@ export function BarbershopProvider({
   useEffect(() => {
     void refreshFromSupabase();
 
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refreshFromSupabase();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
     const supabase = getSupabaseClient();
-    if (!supabase) return;
+    if (!supabase) {
+      return () => {
+        document.removeEventListener("visibilitychange", handleVisibility);
+      };
+    }
 
     const { data: subscription } = supabase.auth.onAuthStateChange(() => {
       void refreshFromSupabase();
     });
 
     return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
       subscription.subscription.unsubscribe();
     };
   }, [refreshFromSupabase]);
