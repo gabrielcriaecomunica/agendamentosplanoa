@@ -224,7 +224,7 @@ export function buildInitialAppointments(todayISO: string): Appointment[] {
       endTime: "17:30",
       clientName: "Felipe Nogueira",
       clientPhone: "(11) 98233-7741",
-      status: "pending",
+      status: "confirmed",
       createdAt: `${todayISO}T10:05:00`,
     },
     {
@@ -252,7 +252,7 @@ export function buildInitialAppointments(todayISO: string): Appointment[] {
       endTime: "16:00",
       clientName: "Eduardo Pires",
       clientPhone: "(11) 99302-6618",
-      status: "pending",
+      status: "confirmed",
       createdAt: `${todayISO}T12:00:00`,
     },
   ];

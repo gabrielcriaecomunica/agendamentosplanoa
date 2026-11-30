@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, CheckCheck, Search, X } from "lucide-react";
+import { CheckCheck, Search, X } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { useBarbershop } from "@/context/BarbershopContext";
 import { formatCurrencyBRL, formatDateShortBR } from "@/lib/formatters";
@@ -10,7 +10,6 @@ import type { AppointmentStatus } from "@/types/database";
 const STATUS_FILTERS: { value: "all" | AppointmentStatus; label: string }[] = [
   { value: "all", label: "Todos" },
   { value: "confirmed", label: "Confirmados" },
-  { value: "pending", label: "Pendentes" },
   { value: "completed", label: "Concluídos" },
   { value: "cancelled", label: "Cancelados" },
 ];
@@ -155,18 +154,6 @@ export default function AdminAppointmentsListPage() {
 
                 {appt.status !== "completed" && appt.status !== "cancelled" && (
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-border-subtle pt-3">
-                    {appt.status === "pending" && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateAppointmentStatus(appt.id, "confirmed")
-                        }
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-navy-800 bg-navy-900 px-3 text-xs font-semibold text-gold-400 cursor-pointer"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        Confirmar
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() =>

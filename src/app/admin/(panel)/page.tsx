@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   Ban,
   CalendarDays,
-  Check,
   CheckCheck,
   Clock,
   Phone,
@@ -100,16 +99,6 @@ export default function AdminDashboardPage() {
 
         {appt.status !== "completed" && appt.status !== "cancelled" && (
           <div className="mt-3 flex flex-wrap gap-2 border-t border-border-subtle pt-3">
-            {appt.status === "pending" && (
-              <button
-                type="button"
-                onClick={() => updateAppointmentStatus(appt.id, "confirmed")}
-                className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-navy-800 bg-navy-900 px-3 text-xs font-semibold text-gold-400 cursor-pointer"
-              >
-                <Check className="h-4 w-4" />
-                Confirmar
-              </button>
-            )}
             <button
               type="button"
               onClick={() => updateAppointmentStatus(appt.id, "completed")}
