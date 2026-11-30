@@ -7,14 +7,42 @@ import { ArrowLeft, Lock, Mail } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ShieldDivider } from "@/components/brand/ShieldDivider";
 import { Button } from "@/components/ui/Button";
+import { useBarbershop } from "@/context/BarbershopContext";
+import { getSupabaseClient, supabaseConfig } from "@/lib/supabase/client";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@barbeariaplanoa.com.br");
-  const [password, setPassword] = useState("123456");
+  const { supabaseStatus } = useBarbershop();
 
-  function handleSubmit(e: React.FormEvent) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError("");
+
+    const supabase = getSupabaseClient();
+    if (!supabase || !supabaseConfig.isConfigured) {
+      router.push("/admin");
+      return;
+    }
+
+    setLoading(true);
+    const { error: authError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    setLoading(false);
+
+    if (authError) {
+      setError(
+        "E-mail ou senha inválidos no Supabase Auth. Verifique o usuário cadastrado ou entre no modo visualização abaixo."
+      );
+      return;
+    }
+
     router.push("/admin");
   }
 
@@ -37,7 +65,9 @@ export default function AdminLoginPage() {
           className="space-y-4 rounded-2xl border border-border-subtle bg-surface p-5 shadow-xl"
         >
           <div className="rounded-xl border border-navy-800 bg-navy-900/70 px-3 py-2 text-xs text-zinc-300">
-            Modo visual de demonstração: clique em entrar para acessar o painel.
+            {supabaseStatus === "connected"
+              ? "Supabase conectado: entre com seu usuário cadastrado no Supabase Auth."
+              : "Conectado ao projeto Supabase. Use sua conta admin ou entre em modo visualização."}
           </div>
 
           <div>
@@ -53,9 +83,10 @@ export default function AdminLoginPage() {
                 id="admin-email"
                 type="email"
                 required
+                placeholder="admin@barbeariaplanoa.com.br"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="min-h-[48px] w-full rounded-xl border border-border-subtle bg-background pl-10 pr-3.5 text-sm text-foreground focus:border-gold-500 focus:outline-none"
+                className="min-h-[48px] w-full rounded-xl border border-border-subtle bg-background pl-10 pr-3.5 text-sm text-foreground placeholder:text-zinc-500 focus:border-gold-500 focus:outline-none"
               />
             </div>
           </div>
@@ -73,16 +104,31 @@ export default function AdminLoginPage() {
                 id="admin-password"
                 type="password"
                 required
+                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="min-h-[48px] w-full rounded-xl border border-border-subtle bg-background pl-10 pr-3.5 text-sm text-foreground focus:border-gold-500 focus:outline-none"
+                className="min-h-[48px] w-full rounded-xl border border-border-subtle bg-background pl-10 pr-3.5 text-sm text-foreground placeholder:text-zinc-500 focus:border-gold-500 focus:outline-none"
               />
             </div>
           </div>
 
-          <Button type="submit" size="lg" fullWidth>
-            Entrar no painel
+          {error && (
+            <p className="rounded-xl border border-crimson-700/60 bg-crimson-900/40 px-3 py-2 text-xs text-red-200">
+              {error}
+            </p>
+          )}
+
+          <Button type="submit" size="lg" fullWidth disabled={loading}>
+            {loading ? "Entrando..." : "Entrar no painel"}
           </Button>
+
+          <button
+            type="button"
+            onClick={() => router.push("/admin")}
+            className="w-full py-1.5 text-center text-xs font-medium text-zinc-400 hover:text-gold-400 cursor-pointer"
+          >
+            Acessar painel sem login (visualização)
+          </button>
         </form>
 
         <div className="mt-5 text-center">

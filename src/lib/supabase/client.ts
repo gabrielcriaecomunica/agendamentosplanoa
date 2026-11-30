@@ -1,17 +1,27 @@
-/**
- * Cliente Supabase (Placeholder para Etapa 2).
- *
- * Na próxima etapa, instalar `@supabase/supabase-js` e `@supabase/ssr`,
- * configurar `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`
- * nas variáveis de ambiente da Vercel e substituir os dados em memória
- * do `BarbershopContext` por consultas reais.
- */
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 export const supabaseConfig = {
-  isConfigured: Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ),
-  url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
-  anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
+  isConfigured: Boolean(supabaseUrl && supabaseAnonKey),
+  url: supabaseUrl,
+  anonKey: supabaseAnonKey,
 };
+
+let clientInstance: SupabaseClient | null = null;
+
+export function getSupabaseClient(): SupabaseClient | null {
+  if (!supabaseConfig.isConfigured) {
+    return null;
+  }
+  if (!clientInstance) {
+    clientInstance = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    });
+  }
+  return clientInstance;
+}

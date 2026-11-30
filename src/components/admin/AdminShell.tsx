@@ -2,16 +2,19 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Ban,
   CalendarDays,
   ClipboardList,
   Clock,
+  Database,
   ExternalLink,
   LayoutDashboard,
   LogOut,
   Menu,
+  RefreshCw,
   RotateCcw,
   Scissors,
   Users,
@@ -19,6 +22,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { useBarbershop } from "@/context/BarbershopContext";
+import { getSupabaseClient } from "@/lib/supabase/client";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Agenda do dia", shortLabel: "Hoje", icon: LayoutDashboard },
@@ -42,7 +46,14 @@ const NAV_ITEMS = [
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { resetDemoData } = useBarbershop();
+  const router = useRouter();
+  const {
+    supabaseStatus,
+    syncMessage,
+    clearSyncMessage,
+    refreshFromSupabase,
+    resetDemoData,
+  } = useBarbershop();
   const [moreOpen, setMoreOpen] = useState(false);
 
   const primaryMobileItems = NAV_ITEMS.slice(0, 3);
@@ -50,6 +61,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isSecondaryActive = secondaryMobileItems.some(
     (item) => pathname === item.href
   );
+
+  async function handleSignOut() {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    router.push("/admin/login");
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background lg:flex-row">
@@ -59,9 +78,24 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <Link href="/admin">
             <BrandLogo size="compact" />
           </Link>
-          <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-            Área Administrativa
-          </p>
+          <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                supabaseStatus === "connected"
+                  ? "bg-emerald-400"
+                  : supabaseStatus === "missing_tables"
+                  ? "bg-gold-400"
+                  : "bg-zinc-500"
+              }`}
+            />
+            <span className="text-zinc-400">
+              {supabaseStatus === "connected"
+                ? "Supabase conectado"
+                : supabaseStatus === "missing_tables"
+                ? "Aguardando schema SQL"
+                : "Modo demonstração"}
+            </span>
+          </div>
         </div>
 
         <nav className="flex-1 space-y-1 p-3">
@@ -93,21 +127,24 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <ExternalLink className="h-4 w-4 text-gold-400" />
             Ver área do cliente
           </Link>
+          {supabaseStatus !== "connected" && (
+            <button
+              type="button"
+              onClick={resetDemoData}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-zinc-400 hover:bg-white/5 hover:text-zinc-200 cursor-pointer"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Restaurar dados demo
+            </button>
+          )}
           <button
             type="button"
-            onClick={resetDemoData}
-            className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-zinc-400 hover:bg-white/5 hover:text-zinc-200 cursor-pointer"
-          >
-            <RotateCcw className="h-4 w-4" />
-            Restaurar dados demo
-          </button>
-          <Link
-            href="/admin/login"
-            className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-red-300 hover:bg-crimson-900/40"
+            onClick={handleSignOut}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-red-300 hover:bg-crimson-900/40 cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
             Sair
-          </Link>
+          </button>
         </div>
       </aside>
 
@@ -126,17 +163,58 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <ExternalLink className="h-3.5 w-3.5 text-gold-400" />
               Site
             </Link>
-            <Link
-              href="/admin/login"
+            <button
+              type="button"
+              onClick={handleSignOut}
               aria-label="Sair"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-surface text-zinc-300"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-surface text-zinc-300 cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
-            </Link>
+            </button>
           </div>
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7">
+          {supabaseStatus === "missing_tables" && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold-500/40 bg-gold-500/10 px-4 py-3 text-xs text-gold-400">
+              <div className="flex items-center gap-2.5">
+                <Database className="h-4 w-4 shrink-0" />
+                <span>
+                  Supabase conectado, mas as tabelas ainda não existem. Execute{" "}
+                  <code className="rounded bg-black/40 px-1.5 py-0.5 text-foreground">
+                    supabase/schema.sql
+                  </code>{" "}
+                  no SQL Editor do Supabase.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refreshFromSupabase()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gold-500/40 bg-background px-2.5 py-1 text-xs font-semibold text-gold-400 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Testar novamente
+              </button>
+            </div>
+          )}
+
+          {syncMessage && (
+            <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-crimson-700/60 bg-crimson-900/40 px-4 py-3 text-xs text-red-200">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{syncMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={clearSyncMessage}
+                aria-label="Fechar aviso"
+                className="text-red-200/80 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
           {children}
         </main>
       </div>
@@ -219,17 +297,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                resetDemoData();
-                setMoreOpen(false);
-              }}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-background py-3 text-xs font-medium text-zinc-400"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Restaurar dados de demonstração
-            </button>
+            {supabaseStatus !== "connected" && (
+              <button
+                type="button"
+                onClick={() => {
+                  resetDemoData();
+                  setMoreOpen(false);
+                }}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-background py-3 text-xs font-medium text-zinc-400"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Restaurar dados de demonstração
+              </button>
+            )}
           </div>
         </div>
       )}
