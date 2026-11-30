@@ -1,7 +1,10 @@
 -- ============================================================================
 -- Barbearia Plano A - Schema SQL para Supabase (PostgreSQL)
 -- Execute este script no SQL Editor do projeto Supabase.
+-- Seguro para reexecução: não remove tabelas nem dados existentes.
 -- ============================================================================
+
+-- 1. Tabelas principais ------------------------------------------------------
 
 create table if not exists public.barbershop_settings (
   id text primary key default 'default',
@@ -73,19 +76,51 @@ create table if not exists public.appointments (
   created_at timestamptz not null default now()
 );
 
+-- Tabela de administradores autorizados vinculada ao auth.uid() do Supabase Auth
+create table if not exists public.admin_users (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  label text not null default 'Administrador',
+  created_at timestamptz not null default now()
+);
+
 create index if not exists idx_appointments_date on public.appointments(date);
 create index if not exists idx_appointments_assigned_barber on public.appointments(assigned_barber_id, date);
 create index if not exists idx_blocked_slots_date on public.blocked_slots(date);
 
--- ============================================================================
--- Row Level Security (RLS)
--- ============================================================================
+-- 2. Função auxiliar de autorização via auth.uid() -------------------------
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.admin_users au
+    where au.user_id = auth.uid()
+  );
+$$;
+
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to anon, authenticated;
+
+-- 3. Row Level Security (RLS) ------------------------------------------------
+
 alter table public.barbershop_settings enable row level security;
 alter table public.services enable row level security;
 alter table public.barbers enable row level security;
 alter table public.business_hours enable row level security;
 alter table public.blocked_slots enable row level security;
 alter table public.appointments enable row level security;
+alter table public.admin_users enable row level security;
+
+-- admin_users: somente o próprio admin autenticado lê sua linha; escrita bloqueada pela API
+drop policy if exists "Admin read own authorization" on public.admin_users;
+create policy "Admin read own authorization" on public.admin_users
+  for select to authenticated
+  using (auth.uid() = user_id);
 
 -- Leitura pública apenas do catálogo, endereço, expediente e bloqueios
 drop policy if exists "Public read settings" on public.barbershop_settings;
@@ -108,51 +143,75 @@ drop policy if exists "Public read blocked_slots" on public.blocked_slots;
 create policy "Public read blocked_slots" on public.blocked_slots
   for select using (true);
 
--- Agendamentos: apenas ADMIN autenticado pode consultar todos os agendamentos
+-- Agendamentos: apenas o administrador autorizado (public.is_admin()) consulta todos
 drop policy if exists "Public read appointments" on public.appointments;
 drop policy if exists "Admin read appointments" on public.appointments;
 create policy "Admin read appointments" on public.appointments
-  for select to authenticated using (true);
+  for select to authenticated
+  using (public.is_admin());
 
--- Clientes públicos podem apenas criar novos agendamentos
+-- Clientes públicos podem criar agendamentos sem login (com validação mínima de integridade)
 drop policy if exists "Public insert appointments" on public.appointments;
 create policy "Public insert appointments" on public.appointments
-  for insert to anon, authenticated with check (true);
+  for insert to anon, authenticated
+  with check (
+    status in ('pending', 'confirmed')
+    and char_length(trim(client_name)) >= 2
+    and char_length(regexp_replace(client_phone, '\D', '', 'g')) >= 10
+  );
 
--- Usuários autenticados (admin) gerenciam todas as tabelas
+-- Operações administrativas protegidas exclusivamente por public.is_admin() (auth.uid())
 drop policy if exists "Authenticated manage settings" on public.barbershop_settings;
-create policy "Authenticated manage settings" on public.barbershop_settings
-  for all to authenticated using (true) with check (true);
+drop policy if exists "Admin manage settings" on public.barbershop_settings;
+create policy "Admin manage settings" on public.barbershop_settings
+  for all to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 drop policy if exists "Authenticated manage services" on public.services;
-create policy "Authenticated manage services" on public.services
-  for all to authenticated using (true) with check (true);
+drop policy if exists "Admin manage services" on public.services;
+create policy "Admin manage services" on public.services
+  for all to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 drop policy if exists "Authenticated manage barbers" on public.barbers;
-create policy "Authenticated manage barbers" on public.barbers
-  for all to authenticated using (true) with check (true);
+drop policy if exists "Admin manage barbers" on public.barbers;
+create policy "Admin manage barbers" on public.barbers
+  for all to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 drop policy if exists "Authenticated manage business_hours" on public.business_hours;
-create policy "Authenticated manage business_hours" on public.business_hours
-  for all to authenticated using (true) with check (true);
+drop policy if exists "Admin manage business_hours" on public.business_hours;
+create policy "Admin manage business_hours" on public.business_hours
+  for all to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 drop policy if exists "Authenticated manage blocked_slots" on public.blocked_slots;
-create policy "Authenticated manage blocked_slots" on public.blocked_slots
-  for all to authenticated using (true) with check (true);
+drop policy if exists "Admin manage blocked_slots" on public.blocked_slots;
+create policy "Admin manage blocked_slots" on public.blocked_slots
+  for all to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 drop policy if exists "Authenticated update delete appointments" on public.appointments;
-create policy "Authenticated update delete appointments" on public.appointments
-  for update to authenticated using (true) with check (true);
+drop policy if exists "Admin update appointments" on public.appointments;
+create policy "Admin update appointments" on public.appointments
+  for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 drop policy if exists "Authenticated delete appointments" on public.appointments;
-create policy "Authenticated delete appointments" on public.appointments
-  for delete to authenticated using (true);
+drop policy if exists "Admin delete appointments" on public.appointments;
+create policy "Admin delete appointments" on public.appointments
+  for delete to authenticated
+  using (public.is_admin());
 
--- ============================================================================
--- Funções RPC seguras para o cliente público
--- ============================================================================
+-- 4. Funções RPC seguras para o cliente público -------------------------------
 
--- 1) Retorna apenas horários já ocupados (sem nome, telefone ou dados de clientes)
+-- Retorna apenas horários ocupados (sem nome, telefone ou código de outros clientes)
 create or replace function public.get_occupied_slots(
   p_from_date date,
   p_to_date date
@@ -180,7 +239,7 @@ $$;
 revoke all on function public.get_occupied_slots(date, date) from public;
 grant execute on function public.get_occupied_slots(date, date) to anon, authenticated;
 
--- 2) Permite ao cliente consultar exclusivamente o próprio agendamento via código + telefone
+-- Permite ao cliente consultar exclusivamente o próprio agendamento via código + telefone
 create or replace function public.get_my_appointment(
   p_code text,
   p_phone text
@@ -225,9 +284,8 @@ $$;
 revoke all on function public.get_my_appointment(text, text) from public;
 grant execute on function public.get_my_appointment(text, text) to anon, authenticated;
 
--- ============================================================================
--- Dados iniciais da Barbearia Plano A
--- ============================================================================
+-- 5. Dados iniciais da Barbearia Plano A -------------------------------------
+
 insert into public.barbershop_settings (
   id, name, subtitle, address, neighborhood, phone, whatsapp_digits, slot_interval_minutes
 ) values (
@@ -264,3 +322,14 @@ insert into public.business_hours (day_of_week, day_label, is_open, open_time, c
   (5, 'Sexta-feira', true, '09:00', '20:00', '12:00', '13:00'),
   (6, 'Sábado', true, '09:00', '18:00', null, null)
 on conflict (day_of_week) do nothing;
+
+-- ============================================================================
+-- 6. VINCULAR O ADMINISTRADOR AUTORIZADO (FELIPE)
+-- Após criar o usuário do Felipe em Authentication -> Users (Auto Confirm User),
+-- substitua o e-mail abaixo pelo e-mail dele e execute este trecho (ou o script todo).
+-- ============================================================================
+insert into public.admin_users (user_id, label)
+select id, 'Felipe'
+from auth.users
+where lower(email) = lower('EMAIL_DO_FELIPE_AQUI')
+on conflict (user_id) do nothing;

@@ -161,6 +161,30 @@ export interface RemoteBarbershopData {
   profile: BarbershopProfile | null;
 }
 
+export async function checkIsAuthorizedAdmin(userId: string): Promise<{
+  authorized: boolean;
+  missingTables: boolean;
+}> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return { authorized: false, missingTables: false };
+  }
+
+  const { data, error } = await supabase
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    const missingTables =
+      error.code === "PGRST205" || error.message.includes("schema cache");
+    return { authorized: false, missingTables };
+  }
+
+  return { authorized: Boolean(data?.user_id), missingTables: false };
+}
+
 export async function fetchBarbershopFromSupabase(): Promise<
   | { ok: true; data: RemoteBarbershopData }
   | { ok: false; reason: "not_configured" | "missing_tables" | "error"; message: string }
@@ -176,7 +200,19 @@ export async function fetchBarbershopFromSupabase(): Promise<
 
   const { data: sessionData } = await supabase.auth.getSession();
   const session = sessionData.session;
-  const isAuthenticated = Boolean(session);
+
+  let isAuthenticated = false;
+  if (session?.user?.id) {
+    const adminCheck = await checkIsAuthorizedAdmin(session.user.id);
+    if (adminCheck.missingTables) {
+      return {
+        ok: false,
+        reason: "missing_tables",
+        message: "Execute o arquivo supabase/schema.sql no SQL Editor do Supabase.",
+      };
+    }
+    isAuthenticated = adminCheck.authorized;
+  }
 
   const today = toISODateLocal(new Date());
   const toDate = addDaysISO(today, 30);
@@ -282,7 +318,7 @@ export async function fetchBarbershopFromSupabase(): Promise<
       appointments,
       occupiedSlots,
       isAuthenticated,
-      adminEmail: session?.user?.email ?? null,
+      adminEmail: isAuthenticated ? (session?.user?.email ?? null) : null,
       profile: settings
         ? {
             name: settings.name,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -9,14 +9,11 @@ import {
   CalendarDays,
   ClipboardList,
   Clock,
-  Database,
   ExternalLink,
   LayoutDashboard,
   Lock,
   LogOut,
   Menu,
-  RefreshCw,
-  RotateCcw,
   Scissors,
   Users,
   X,
@@ -24,7 +21,6 @@ import {
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Button } from "@/components/ui/Button";
 import { useBarbershop } from "@/context/BarbershopContext";
-import { getSupabaseClient } from "@/lib/supabase/client";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Agenda do dia", shortLabel: "Hoje", icon: LayoutDashboard },
@@ -50,13 +46,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
+    isAuthChecking,
     supabaseStatus,
     isAuthenticated,
     adminEmail,
     syncMessage,
     clearSyncMessage,
-    refreshFromSupabase,
-    resetDemoData,
+    signOutAdmin,
   } = useBarbershop();
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -66,16 +62,29 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     (item) => pathname === item.href
   );
 
-  async function handleSignOut() {
-    const supabase = getSupabaseClient();
-    if (supabase) {
-      await supabase.auth.signOut();
+  useEffect(() => {
+    if (!isAuthChecking && !isAuthenticated) {
+      router.replace("/admin/login");
     }
-    router.push("/admin/login");
+  }, [isAuthChecking, isAuthenticated, router]);
+
+  async function handleSignOut() {
+    await signOutAdmin();
+    router.replace("/admin/login");
   }
 
-  // Quando o Supabase está conectado, apenas o administrador autenticado pode acessar os agendamentos
-  if (supabaseStatus === "connected" && !isAuthenticated) {
+  if (isAuthChecking) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
+        <BrandLogo size="medium" />
+        <p className="mt-5 text-sm text-zinc-400">
+          Verificando sessão administrativa...
+        </p>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-8 text-center">
         <BrandLogo size="medium" />
@@ -87,13 +96,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             Acesso restrito ao administrador
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-            A lista completa de agendamentos e configurações é privada. Faça
-            login com sua conta administrativa para continuar.
+            Entre com a conta autorizada da Barbearia Plano A para acessar a
+            agenda e as configurações.
           </p>
           <div className="mt-5 space-y-2.5">
             <Link href="/admin/login" className="block">
               <Button size="lg" fullWidth>
-                Fazer login de administrador
+                Ir para o login
               </Button>
             </Link>
             <Link href="/" className="block">
@@ -120,17 +129,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               className={`h-2 w-2 rounded-full ${
                 supabaseStatus === "connected"
                   ? "bg-emerald-400"
-                  : supabaseStatus === "missing_tables"
-                  ? "bg-gold-400"
-                  : "bg-zinc-500"
+                  : "bg-gold-400"
               }`}
             />
             <span className="truncate text-zinc-400">
-              {supabaseStatus === "connected"
-                ? adminEmail ?? "Admin autenticado"
-                : supabaseStatus === "missing_tables"
-                ? "Aguardando schema SQL"
-                : "Modo demonstração"}
+              {adminEmail ?? "Administrador"}
             </span>
           </div>
         </div>
@@ -164,16 +167,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <ExternalLink className="h-4 w-4 text-gold-400" />
             Ver área do cliente
           </Link>
-          {supabaseStatus !== "connected" && (
-            <button
-              type="button"
-              onClick={resetDemoData}
-              className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-zinc-400 hover:bg-white/5 hover:text-zinc-200 cursor-pointer"
-            >
-              <RotateCcw className="h-4 w-4" />
-              Restaurar dados demo
-            </button>
-          )}
           <button
             type="button"
             onClick={handleSignOut}
@@ -212,29 +205,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7">
-          {supabaseStatus === "missing_tables" && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold-500/40 bg-gold-500/10 px-4 py-3 text-xs text-gold-400">
-              <div className="flex items-center gap-2.5">
-                <Database className="h-4 w-4 shrink-0" />
-                <span>
-                  Supabase conectado, mas as tabelas ainda não existem. Execute{" "}
-                  <code className="rounded bg-black/40 px-1.5 py-0.5 text-foreground">
-                    supabase/schema.sql
-                  </code>{" "}
-                  no SQL Editor do Supabase.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => void refreshFromSupabase()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gold-500/40 bg-background px-2.5 py-1 text-xs font-semibold text-gold-400 cursor-pointer"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Testar novamente
-              </button>
-            </div>
-          )}
-
           {syncMessage && (
             <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-crimson-700/60 bg-crimson-900/40 px-4 py-3 text-xs text-red-200">
               <div className="flex items-center gap-2">
@@ -333,20 +303,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </div>
-
-            {supabaseStatus !== "connected" && (
-              <button
-                type="button"
-                onClick={() => {
-                  resetDemoData();
-                  setMoreOpen(false);
-                }}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-background py-3 text-xs font-medium text-zinc-400"
-              >
-                <RotateCcw className="h-4 w-4" />
-                Restaurar dados de demonstração
-              </button>
-            )}
           </div>
         </div>
       )}

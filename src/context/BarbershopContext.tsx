@@ -70,6 +70,7 @@ interface PersistedStore {
 interface BarbershopSnapshot extends PersistedStore {
   todayISO: string;
   isHydrated: boolean;
+  isAuthChecking: boolean;
   supabaseStatus: SupabaseStatus;
   isAuthenticated: boolean;
   adminEmail: string | null;
@@ -102,6 +103,7 @@ interface BarbershopContextValue extends BarbershopSnapshot {
     code: string,
     phone: string
   ) => Promise<{ appointment: Appointment | null; error: string | null }>;
+  signOutAdmin: () => Promise<void>;
   resetDemoData: () => void;
   refreshFromSupabase: () => Promise<void>;
   clearSyncMessage: () => void;
@@ -133,9 +135,13 @@ const DEFAULT_SERVER_STORE = createDefaultStore(FALLBACK_ANCHOR_DATE);
 
 const SERVER_SNAPSHOT: BarbershopSnapshot = {
   ...DEFAULT_SERVER_STORE,
+  appointments: supabaseConfig.isConfigured
+    ? []
+    : DEFAULT_SERVER_STORE.appointments,
   occupiedSlots: toOccupiedSlots(DEFAULT_SERVER_STORE.appointments),
   todayISO: FALLBACK_ANCHOR_DATE,
   isHydrated: false,
+  isAuthChecking: supabaseConfig.isConfigured,
   supabaseStatus: supabaseConfig.isConfigured ? "checking" : "not_configured",
   isAuthenticated: false,
   adminEmail: null,
@@ -155,49 +161,56 @@ function initClientSnapshot(): BarbershopSnapshot {
   if (clientSnapshot) return clientSnapshot;
 
   const realToday = toISODateLocal(new Date());
-  const initialStatus: SupabaseStatus = supabaseConfig.isConfigured
+  const isConfigured = supabaseConfig.isConfigured;
+  const initialStatus: SupabaseStatus = isConfigured
     ? "checking"
     : "not_configured";
 
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as Partial<PersistedStore>;
-      if (
-        Array.isArray(parsed.services) &&
-        Array.isArray(parsed.barbers) &&
-        Array.isArray(parsed.appointments) &&
-        Array.isArray(parsed.businessHours) &&
-        Array.isArray(parsed.blockedSlots)
-      ) {
-        clientSnapshot = {
-          services: parsed.services,
-          barbers: parsed.barbers,
-          appointments: parsed.appointments,
-          occupiedSlots: toOccupiedSlots(parsed.appointments),
-          businessHours: parsed.businessHours,
-          blockedSlots: parsed.blockedSlots,
-          profile: parsed.profile ?? DEFAULT_PROFILE,
-          todayISO: realToday,
-          isHydrated: true,
-          supabaseStatus: initialStatus,
-          isAuthenticated: false,
-          adminEmail: null,
-          syncMessage: null,
-        };
-        return clientSnapshot;
+  if (!isConfigured) {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<PersistedStore>;
+        if (
+          Array.isArray(parsed.services) &&
+          Array.isArray(parsed.barbers) &&
+          Array.isArray(parsed.appointments) &&
+          Array.isArray(parsed.businessHours) &&
+          Array.isArray(parsed.blockedSlots)
+        ) {
+          clientSnapshot = {
+            services: parsed.services,
+            barbers: parsed.barbers,
+            appointments: parsed.appointments,
+            occupiedSlots: toOccupiedSlots(parsed.appointments),
+            businessHours: parsed.businessHours,
+            blockedSlots: parsed.blockedSlots,
+            profile: parsed.profile ?? DEFAULT_PROFILE,
+            todayISO: realToday,
+            isHydrated: true,
+            isAuthChecking: false,
+            supabaseStatus: initialStatus,
+            isAuthenticated: false,
+            adminEmail: null,
+            syncMessage: null,
+          };
+          return clientSnapshot;
+        }
       }
+    } catch {
+      // Ignora erro de localStorage corrompido
     }
-  } catch {
-    // Ignora erro de localStorage corrompido
   }
 
   const fresh = createDefaultStore(realToday);
   clientSnapshot = {
     ...fresh,
-    occupiedSlots: toOccupiedSlots(fresh.appointments),
+    // Quando Supabase está configurado, nunca pré-popula agendamentos privados na memória pública
+    appointments: isConfigured ? [] : fresh.appointments,
+    occupiedSlots: isConfigured ? [] : toOccupiedSlots(fresh.appointments),
     todayISO: realToday,
     isHydrated: true,
+    isAuthChecking: isConfigured,
     supabaseStatus: initialStatus,
     isAuthenticated: false,
     adminEmail: null,
@@ -236,7 +249,7 @@ function updateClientStore(updater: (prev: PersistedStore) => PersistedStore) {
     isHydrated: true,
   };
 
-  if (current.supabaseStatus !== "connected") {
+  if (!supabaseConfig.isConfigured) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextStore));
     } catch {
@@ -258,7 +271,7 @@ function handleSupabaseWriteResult(
   ) {
     setSnapshot({
       syncMessage:
-        "Permissão negada: apenas o administrador autenticado pode alterar dados do sistema.",
+        "Permissão negada no banco: apenas o administrador autorizado (Felipe) pode alterar dados.",
     });
   } else {
     setSnapshot({
@@ -299,6 +312,7 @@ export function BarbershopProvider({
     if (!supabaseConfig.isConfigured) {
       setSnapshot({
         supabaseStatus: "not_configured",
+        isAuthChecking: false,
         isAuthenticated: false,
         adminEmail: null,
       });
@@ -310,6 +324,10 @@ export function BarbershopProvider({
       setSnapshot({
         supabaseStatus:
           res.reason === "missing_tables" ? "missing_tables" : "error",
+        isAuthChecking: false,
+        isAuthenticated: false,
+        adminEmail: null,
+        appointments: [],
         syncMessage: res.reason === "error" ? res.message : null,
       });
       return;
@@ -325,9 +343,9 @@ export function BarbershopProvider({
           ? res.data.businessHours
           : current.businessHours,
       blockedSlots: res.data.blockedSlots,
-      // Quando cliente público (não autenticado), appointments fica vazio para nunca expor outros clientes
       appointments: res.data.appointments,
       occupiedSlots: res.data.occupiedSlots,
+      isAuthChecking: false,
       isAuthenticated: res.data.isAuthenticated,
       adminEmail: res.data.adminEmail,
       profile: res.data.profile ?? current.profile,
@@ -350,6 +368,19 @@ export function BarbershopProvider({
       subscription.subscription.unsubscribe();
     };
   }, [refreshFromSupabase]);
+
+  const signOutAdmin = useCallback(async () => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setSnapshot({
+      isAuthenticated: false,
+      adminEmail: null,
+      appointments: [],
+      syncMessage: null,
+    });
+  }, []);
 
   const addService = useCallback(
     (input: Omit<Service, "id" | "displayOrder">) => {
@@ -475,7 +506,6 @@ export function BarbershopProvider({
       };
 
       if (current.supabaseStatus === "connected" && !current.isAuthenticated) {
-        // Cliente público: não adiciona à lista administrativa local, apenas marca o horário ocupado
         setSnapshot({
           occupiedSlots: [
             ...current.occupiedSlots,
@@ -610,10 +640,12 @@ export function BarbershopProvider({
       isHydrated: true,
       syncMessage: null,
     });
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-    } catch {
-      // Ignora erro
+    if (!supabaseConfig.isConfigured) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+      } catch {
+        // Ignora erro
+      }
     }
   }, []);
 
@@ -637,6 +669,7 @@ export function BarbershopProvider({
       addBlockedSlot,
       removeBlockedSlot,
       findMyAppointment,
+      signOutAdmin,
       resetDemoData,
       refreshFromSupabase,
       clearSyncMessage,
@@ -656,6 +689,7 @@ export function BarbershopProvider({
       addBlockedSlot,
       removeBlockedSlot,
       findMyAppointment,
+      signOutAdmin,
       resetDemoData,
       refreshFromSupabase,
       clearSyncMessage,
