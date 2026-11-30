@@ -16,13 +16,18 @@ import {
   INITIAL_BUSINESS_HOURS,
   INITIAL_SERVICES,
 } from "@/lib/mock-data";
-import { getInitials, toISODateLocal } from "@/lib/formatters";
+import {
+  extractPhoneDigits,
+  getInitials,
+  toISODateLocal,
+} from "@/lib/formatters";
 import { minutesToTime, timeToMinutes } from "@/lib/slots";
-import { supabaseConfig } from "@/lib/supabase/client";
+import { getSupabaseClient, supabaseConfig } from "@/lib/supabase/client";
 import {
   dbDeleteBarber,
   dbDeleteBlockedSlot,
   dbDeleteService,
+  dbFindMyAppointment,
   dbInsertAppointment,
   dbInsertBlockedSlot,
   dbUpdateAppointmentStatus,
@@ -39,6 +44,7 @@ import type {
   BarbershopProfile,
   BlockedSlot,
   BusinessHour,
+  OccupiedSlot,
   Service,
 } from "@/types/database";
 
@@ -65,6 +71,9 @@ interface BarbershopSnapshot extends PersistedStore {
   todayISO: string;
   isHydrated: boolean;
   supabaseStatus: SupabaseStatus;
+  isAuthenticated: boolean;
+  adminEmail: string | null;
+  occupiedSlots: OccupiedSlot[];
   syncMessage: string | null;
 }
 
@@ -89,6 +98,10 @@ interface BarbershopContextValue extends BarbershopSnapshot {
   updateSlotInterval: (minutes: number) => void;
   addBlockedSlot: (input: Omit<BlockedSlot, "id">) => void;
   removeBlockedSlot: (id: string) => void;
+  findMyAppointment: (
+    code: string,
+    phone: string
+  ) => Promise<{ appointment: Appointment | null; error: string | null }>;
   resetDemoData: () => void;
   refreshFromSupabase: () => Promise<void>;
   clearSyncMessage: () => void;
@@ -105,11 +118,27 @@ function createDefaultStore(anchorDate: string): PersistedStore {
   };
 }
 
+function toOccupiedSlots(appointments: Appointment[]): OccupiedSlot[] {
+  return appointments
+    .filter((a) => a.status !== "cancelled")
+    .map((a) => ({
+      assignedBarberId: a.assignedBarberId,
+      date: a.date,
+      startTime: a.startTime,
+      endTime: a.endTime,
+    }));
+}
+
+const DEFAULT_SERVER_STORE = createDefaultStore(FALLBACK_ANCHOR_DATE);
+
 const SERVER_SNAPSHOT: BarbershopSnapshot = {
-  ...createDefaultStore(FALLBACK_ANCHOR_DATE),
+  ...DEFAULT_SERVER_STORE,
+  occupiedSlots: toOccupiedSlots(DEFAULT_SERVER_STORE.appointments),
   todayISO: FALLBACK_ANCHOR_DATE,
   isHydrated: false,
   supabaseStatus: supabaseConfig.isConfigured ? "checking" : "not_configured",
+  isAuthenticated: false,
+  adminEmail: null,
   syncMessage: null,
 };
 
@@ -145,12 +174,15 @@ function initClientSnapshot(): BarbershopSnapshot {
           services: parsed.services,
           barbers: parsed.barbers,
           appointments: parsed.appointments,
+          occupiedSlots: toOccupiedSlots(parsed.appointments),
           businessHours: parsed.businessHours,
           blockedSlots: parsed.blockedSlots,
           profile: parsed.profile ?? DEFAULT_PROFILE,
           todayISO: realToday,
           isHydrated: true,
           supabaseStatus: initialStatus,
+          isAuthenticated: false,
+          adminEmail: null,
           syncMessage: null,
         };
         return clientSnapshot;
@@ -160,11 +192,15 @@ function initClientSnapshot(): BarbershopSnapshot {
     // Ignora erro de localStorage corrompido
   }
 
+  const fresh = createDefaultStore(realToday);
   clientSnapshot = {
-    ...createDefaultStore(realToday),
+    ...fresh,
+    occupiedSlots: toOccupiedSlots(fresh.appointments),
     todayISO: realToday,
     isHydrated: true,
     supabaseStatus: initialStatus,
+    isAuthenticated: false,
+    adminEmail: null,
     syncMessage: null,
   };
   return clientSnapshot;
@@ -193,13 +229,19 @@ function updateClientStore(updater: (prev: PersistedStore) => PersistedStore) {
   clientSnapshot = {
     ...current,
     ...nextStore,
+    occupiedSlots:
+      current.supabaseStatus === "connected" && !current.isAuthenticated
+        ? current.occupiedSlots
+        : toOccupiedSlots(nextStore.appointments),
     isHydrated: true,
   };
 
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextStore));
-  } catch {
-    // Ignora erro de quota
+  if (current.supabaseStatus !== "connected") {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextStore));
+    } catch {
+      // Ignora erro de quota
+    }
   }
 
   notifyListeners();
@@ -216,7 +258,7 @@ function handleSupabaseWriteResult(
   ) {
     setSnapshot({
       syncMessage:
-        "Alteração salva apenas localmente. Entre com sua conta administrativa do Supabase em /admin/login para gravar no banco.",
+        "Permissão negada: apenas o administrador autenticado pode alterar dados do sistema.",
     });
   } else {
     setSnapshot({
@@ -255,7 +297,11 @@ export function BarbershopProvider({
 
   const refreshFromSupabase = useCallback(async () => {
     if (!supabaseConfig.isConfigured) {
-      setSnapshot({ supabaseStatus: "not_configured" });
+      setSnapshot({
+        supabaseStatus: "not_configured",
+        isAuthenticated: false,
+        adminEmail: null,
+      });
       return;
     }
 
@@ -279,7 +325,11 @@ export function BarbershopProvider({
           ? res.data.businessHours
           : current.businessHours,
       blockedSlots: res.data.blockedSlots,
+      // Quando cliente público (não autenticado), appointments fica vazio para nunca expor outros clientes
       appointments: res.data.appointments,
+      occupiedSlots: res.data.occupiedSlots,
+      isAuthenticated: res.data.isAuthenticated,
+      adminEmail: res.data.adminEmail,
       profile: res.data.profile ?? current.profile,
       supabaseStatus: "connected",
       syncMessage: null,
@@ -288,6 +338,17 @@ export function BarbershopProvider({
 
   useEffect(() => {
     void refreshFromSupabase();
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const { data: subscription } = supabase.auth.onAuthStateChange(() => {
+      void refreshFromSupabase();
+    });
+
+    return () => {
+      subscription.subscription.unsubscribe();
+    };
   }, [refreshFromSupabase]);
 
   const addService = useCallback(
@@ -392,7 +453,8 @@ export function BarbershopProvider({
       clientName: string;
       clientPhone: string;
     }): Appointment => {
-      const service = snapshot.services.find((s) => s.id === input.serviceId);
+      const current = initClientSnapshot();
+      const service = current.services.find((s) => s.id === input.serviceId);
       const duration = service?.durationMinutes ?? 30;
       const endTime = minutesToTime(timeToMinutes(input.startTime) + duration);
       const randomSuffix = String(Math.floor(1000 + Math.random() * 9000));
@@ -412,18 +474,33 @@ export function BarbershopProvider({
         createdAt: new Date().toISOString(),
       };
 
-      updateClientStore((prev) => ({
-        ...prev,
-        appointments: [...prev.appointments, created],
-      }));
+      if (current.supabaseStatus === "connected" && !current.isAuthenticated) {
+        // Cliente público: não adiciona à lista administrativa local, apenas marca o horário ocupado
+        setSnapshot({
+          occupiedSlots: [
+            ...current.occupiedSlots,
+            {
+              assignedBarberId: created.assignedBarberId,
+              date: created.date,
+              startTime: created.startTime,
+              endTime: created.endTime,
+            },
+          ],
+        });
+      } else {
+        updateClientStore((prev) => ({
+          ...prev,
+          appointments: [...prev.appointments, created],
+        }));
+      }
 
-      if (initClientSnapshot().supabaseStatus === "connected") {
+      if (current.supabaseStatus === "connected") {
         void dbInsertAppointment(created).then(handleSupabaseWriteResult);
       }
 
       return created;
     },
-    [snapshot.services]
+    []
   );
 
   const updateAppointmentStatus = useCallback(
@@ -498,11 +575,37 @@ export function BarbershopProvider({
     }
   }, []);
 
+  const findMyAppointment = useCallback(
+    async (
+      code: string,
+      phone: string
+    ): Promise<{ appointment: Appointment | null; error: string | null }> => {
+      const current = initClientSnapshot();
+      if (current.supabaseStatus === "connected") {
+        const res = await dbFindMyAppointment(code, phone);
+        return { appointment: res.data, error: res.error };
+      }
+
+      const normalizedCode = code.trim().toUpperCase();
+      const phoneDigits = extractPhoneDigits(phone);
+      const found =
+        current.appointments.find(
+          (a) =>
+            a.code.toUpperCase() === normalizedCode &&
+            extractPhoneDigits(a.clientPhone) === phoneDigits
+        ) ?? null;
+
+      return { appointment: found, error: null };
+    },
+    []
+  );
+
   const resetDemoData = useCallback(() => {
     const realToday = toISODateLocal(new Date());
     const fresh = createDefaultStore(realToday);
     setSnapshot({
       ...fresh,
+      occupiedSlots: toOccupiedSlots(fresh.appointments),
       todayISO: realToday,
       isHydrated: true,
       syncMessage: null,
@@ -533,6 +636,7 @@ export function BarbershopProvider({
       updateSlotInterval,
       addBlockedSlot,
       removeBlockedSlot,
+      findMyAppointment,
       resetDemoData,
       refreshFromSupabase,
       clearSyncMessage,
@@ -551,6 +655,7 @@ export function BarbershopProvider({
       updateSlotInterval,
       addBlockedSlot,
       removeBlockedSlot,
+      findMyAppointment,
       resetDemoData,
       refreshFromSupabase,
       clearSyncMessage,

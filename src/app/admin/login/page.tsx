@@ -122,13 +122,15 @@ export default function AdminLoginPage() {
             {loading ? "Entrando..." : "Entrar no painel"}
           </Button>
 
-          <button
-            type="button"
-            onClick={() => router.push("/admin")}
-            className="w-full py-1.5 text-center text-xs font-medium text-zinc-400 hover:text-gold-400 cursor-pointer"
-          >
-            Acessar painel sem login (visualização)
-          </button>
+          {supabaseStatus !== "connected" && (
+            <button
+              type="button"
+              onClick={() => router.push("/admin")}
+              className="w-full py-1.5 text-center text-xs font-medium text-zinc-400 hover:text-gold-400 cursor-pointer"
+            >
+              Acessar painel em modo demonstração
+            </button>
+          )}
         </form>
 
         <div className="mt-5 text-center">

@@ -79,7 +79,7 @@ export default function HomePage() {
           </div>
 
           {/* CTA Principal */}
-          <div className="mt-7 w-full">
+          <div className="mt-7 w-full space-y-2.5">
             <button
               type="button"
               onClick={handleStartBooking}
@@ -89,6 +89,13 @@ export default function HomePage() {
               Agendar horário
               <ChevronRight className="h-5 w-5" />
             </button>
+
+            <Link
+              href="/agendar/consultar"
+              className="block py-1.5 text-center text-xs font-medium text-zinc-400 hover:text-gold-400 transition-colors"
+            >
+              Já agendou? Consultar meu agendamento
+            </Link>
           </div>
         </section>
 

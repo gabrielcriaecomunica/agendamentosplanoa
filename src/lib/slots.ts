@@ -1,8 +1,8 @@
 import type {
-  Appointment,
   Barber,
   BlockedSlot,
   BusinessHour,
+  OccupiedSlot,
 } from "@/types/database";
 import { parseISODateLocal } from "./formatters";
 
@@ -36,10 +36,10 @@ export function isBarberFreeForSlot(params: {
   startMin: number;
   endMin: number;
   barberId: string;
-  appointments: Appointment[];
+  occupiedSlots: OccupiedSlot[];
   blockedSlots: BlockedSlot[];
 }): boolean {
-  const { date, startMin, endMin, barberId, appointments, blockedSlots } =
+  const { date, startMin, endMin, barberId, occupiedSlots, blockedSlots } =
     params;
 
   // Verifica bloqueios administrativos (geral ou específico do barbeiro)
@@ -57,14 +57,13 @@ export function isBarberFreeForSlot(params: {
     }
   }
 
-  // Verifica agendamentos ativos (não cancelados)
-  for (const appt of appointments) {
-    if (appt.date !== date) continue;
-    if (appt.status === "cancelled") continue;
-    if (appt.assignedBarberId !== barberId) continue;
+  // Verifica horários já ocupados (sem expor dados pessoais de outros clientes)
+  for (const occ of occupiedSlots) {
+    if (occ.date !== date) continue;
+    if (occ.assignedBarberId !== barberId) continue;
 
-    const aStart = timeToMinutes(appt.startTime);
-    const aEnd = timeToMinutes(appt.endTime);
+    const aStart = timeToMinutes(occ.startTime);
+    const aEnd = timeToMinutes(occ.endTime);
     if (intervalsOverlap(startMin, endMin, aStart, aEnd)) {
       return false;
     }
@@ -76,13 +75,13 @@ export function isBarberFreeForSlot(params: {
 export function getAvailableSlots(params: {
   date: string;
   serviceDurationMinutes: number;
-  selectedBarberId: string | null; // null = qualquer barbeiro disponível
+  selectedBarberId: string | null;
   barbers: Barber[];
   businessHours: BusinessHour[];
-  appointments: Appointment[];
+  occupiedSlots: OccupiedSlot[];
   blockedSlots: BlockedSlot[];
   slotIntervalMinutes: number;
-  nowTimeMinutes?: number; // se a data for hoje, filtra horários passados
+  nowTimeMinutes?: number;
 }): AvailableSlot[] {
   const {
     date,
@@ -90,7 +89,7 @@ export function getAvailableSlots(params: {
     selectedBarberId,
     barbers,
     businessHours,
-    appointments,
+    occupiedSlots,
     blockedSlots,
     slotIntervalMinutes,
     nowTimeMinutes,
@@ -130,7 +129,6 @@ export function getAvailableSlots(params: {
 
     const endMin = startMin + serviceDurationMinutes;
 
-    // Respeita horário de intervalo/almoço da barbearia
     if (
       breakStartMin !== null &&
       breakEndMin !== null &&
@@ -146,7 +144,7 @@ export function getAvailableSlots(params: {
           startMin,
           endMin,
           barberId: barber.id,
-          appointments,
+          occupiedSlots,
           blockedSlots,
         })
       )

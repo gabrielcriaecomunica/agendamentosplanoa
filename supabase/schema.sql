@@ -87,7 +87,7 @@ alter table public.business_hours enable row level security;
 alter table public.blocked_slots enable row level security;
 alter table public.appointments enable row level security;
 
--- Leitura pública do catálogo, expediente, bloqueios e horários ocupados
+-- Leitura pública apenas do catálogo, endereço, expediente e bloqueios
 drop policy if exists "Public read settings" on public.barbershop_settings;
 create policy "Public read settings" on public.barbershop_settings
   for select using (true);
@@ -108,16 +108,18 @@ drop policy if exists "Public read blocked_slots" on public.blocked_slots;
 create policy "Public read blocked_slots" on public.blocked_slots
   for select using (true);
 
+-- Agendamentos: apenas ADMIN autenticado pode consultar todos os agendamentos
 drop policy if exists "Public read appointments" on public.appointments;
-create policy "Public read appointments" on public.appointments
-  for select using (true);
+drop policy if exists "Admin read appointments" on public.appointments;
+create policy "Admin read appointments" on public.appointments
+  for select to authenticated using (true);
 
--- Clientes públicos podem criar novos agendamentos
+-- Clientes públicos podem apenas criar novos agendamentos
 drop policy if exists "Public insert appointments" on public.appointments;
 create policy "Public insert appointments" on public.appointments
-  for insert with check (true);
+  for insert to anon, authenticated with check (true);
 
--- Usuários autenticados (admin/barbeiros) gerenciam todo o painel
+-- Usuários autenticados (admin) gerenciam todas as tabelas
 drop policy if exists "Authenticated manage settings" on public.barbershop_settings;
 create policy "Authenticated manage settings" on public.barbershop_settings
   for all to authenticated using (true) with check (true);
@@ -145,6 +147,83 @@ create policy "Authenticated update delete appointments" on public.appointments
 drop policy if exists "Authenticated delete appointments" on public.appointments;
 create policy "Authenticated delete appointments" on public.appointments
   for delete to authenticated using (true);
+
+-- ============================================================================
+-- Funções RPC seguras para o cliente público
+-- ============================================================================
+
+-- 1) Retorna apenas horários já ocupados (sem nome, telefone ou dados de clientes)
+create or replace function public.get_occupied_slots(
+  p_from_date date,
+  p_to_date date
+)
+returns table (
+  assigned_barber_id text,
+  date date,
+  start_time text,
+  end_time text
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select
+    a.assigned_barber_id,
+    a.date,
+    a.start_time,
+    a.end_time
+  from public.appointments a
+  where a.date between p_from_date and p_to_date
+    and a.status <> 'cancelled';
+$$;
+
+revoke all on function public.get_occupied_slots(date, date) from public;
+grant execute on function public.get_occupied_slots(date, date) to anon, authenticated;
+
+-- 2) Permite ao cliente consultar exclusivamente o próprio agendamento via código + telefone
+create or replace function public.get_my_appointment(
+  p_code text,
+  p_phone text
+)
+returns table (
+  id text,
+  code text,
+  service_id text,
+  barber_id text,
+  assigned_barber_id text,
+  date date,
+  start_time text,
+  end_time text,
+  client_name text,
+  client_phone text,
+  status text,
+  created_at timestamptz
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select
+    a.id,
+    a.code,
+    a.service_id,
+    a.barber_id,
+    a.assigned_barber_id,
+    a.date,
+    a.start_time,
+    a.end_time,
+    a.client_name,
+    a.client_phone,
+    a.status,
+    a.created_at
+  from public.appointments a
+  where upper(trim(a.code)) = upper(trim(p_code))
+    and regexp_replace(a.client_phone, '\D', '', 'g') = regexp_replace(p_phone, '\D', '', 'g')
+  limit 1;
+$$;
+
+revoke all on function public.get_my_appointment(text, text) from public;
+grant execute on function public.get_my_appointment(text, text) to anon, authenticated;
 
 -- ============================================================================
 -- Dados iniciais da Barbearia Plano A

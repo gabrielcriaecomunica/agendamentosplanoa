@@ -25,7 +25,7 @@ export default function SelectSchedulePage() {
     services,
     barbers,
     businessHours,
-    appointments,
+    occupiedSlots,
     blockedSlots,
     profile,
   } = useBarbershop();
@@ -73,7 +73,7 @@ export default function SelectSchedulePage() {
       selectedBarberId: draft.anyBarber ? null : draft.barberId,
       barbers,
       businessHours,
-      appointments,
+      occupiedSlots,
       blockedSlots,
       slotIntervalMinutes: profile.slotIntervalMinutes,
     });
@@ -84,7 +84,7 @@ export default function SelectSchedulePage() {
     draft.barberId,
     barbers,
     businessHours,
-    appointments,
+    occupiedSlots,
     blockedSlots,
     profile.slotIntervalMinutes,
   ]);

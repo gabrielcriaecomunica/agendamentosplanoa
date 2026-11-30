@@ -44,6 +44,13 @@ export interface Appointment {
   createdAt: string;
 }
 
+export interface OccupiedSlot {
+  assignedBarberId: string;
+  date: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+}
+
 export interface BusinessHour {
   dayOfWeek: number; // 0 (Domingo) .. 6 (Sábado)
   dayLabel: string;

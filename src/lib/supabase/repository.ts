@@ -5,8 +5,10 @@ import type {
   BarbershopProfile,
   BlockedSlot,
   BusinessHour,
+  OccupiedSlot,
   Service,
 } from "@/types/database";
+import { addDaysISO, toISODateLocal } from "@/lib/formatters";
 import { getSupabaseClient } from "./client";
 
 interface ServiceRow {
@@ -62,6 +64,13 @@ interface AppointmentRow {
   status: AppointmentStatus;
   notes: string | null;
   created_at: string;
+}
+
+interface OccupiedSlotRow {
+  assigned_barber_id: string;
+  date: string;
+  start_time: string;
+  end_time: string;
 }
 
 interface SettingsRow {
@@ -145,7 +154,10 @@ export interface RemoteBarbershopData {
   barbers: Barber[];
   businessHours: BusinessHour[];
   blockedSlots: BlockedSlot[];
-  appointments: Appointment[];
+  appointments: Appointment[]; // preenchido somente quando admin autenticado
+  occupiedSlots: OccupiedSlot[]; // horários ocupados para o cliente agendar
+  isAuthenticated: boolean;
+  adminEmail: string | null;
   profile: BarbershopProfile | null;
 }
 
@@ -162,26 +174,38 @@ export async function fetchBarbershopFromSupabase(): Promise<
     };
   }
 
-  const [servicesRes, barbersRes, hoursRes, blocksRes, apptsRes, settingsRes] =
+  const { data: sessionData } = await supabase.auth.getSession();
+  const session = sessionData.session;
+  const isAuthenticated = Boolean(session);
+
+  const today = toISODateLocal(new Date());
+  const toDate = addDaysISO(today, 30);
+
+  const [servicesRes, barbersRes, hoursRes, blocksRes, settingsRes] =
     await Promise.all([
       supabase.from("services").select("*").order("display_order"),
       supabase.from("barbers").select("*").order("created_at"),
       supabase.from("business_hours").select("*").order("day_of_week"),
       supabase.from("blocked_slots").select("*").order("date"),
-      supabase.from("appointments").select("*").order("date").order("start_time"),
-      supabase.from("barbershop_settings").select("*").eq("id", "default").maybeSingle(),
+      supabase
+        .from("barbershop_settings")
+        .select("*")
+        .eq("id", "default")
+        .maybeSingle(),
     ]);
 
-  const firstError =
+  const baseError =
     servicesRes.error ??
     barbersRes.error ??
     hoursRes.error ??
     blocksRes.error ??
-    apptsRes.error ??
     settingsRes.error;
 
-  if (firstError) {
-    if (firstError.code === "PGRST205" || firstError.message.includes("schema cache")) {
+  if (baseError) {
+    if (
+      baseError.code === "PGRST205" ||
+      baseError.message.includes("schema cache")
+    ) {
       return {
         ok: false,
         reason: "missing_tables",
@@ -191,8 +215,55 @@ export async function fetchBarbershopFromSupabase(): Promise<
     return {
       ok: false,
       reason: "error",
-      message: firstError.message,
+      message: baseError.message,
     };
+  }
+
+  let appointments: Appointment[] = [];
+  let occupiedSlots: OccupiedSlot[] = [];
+
+  if (isAuthenticated) {
+    // Admin autenticado: consulta a lista completa de agendamentos
+    const apptsRes = await supabase
+      .from("appointments")
+      .select("*")
+      .order("date")
+      .order("start_time");
+
+    if (apptsRes.error) {
+      return {
+        ok: false,
+        reason: "error",
+        message: apptsRes.error.message,
+      };
+    }
+
+    appointments = ((apptsRes.data ?? []) as AppointmentRow[]).map(
+      mapAppointmentFromRow
+    );
+    occupiedSlots = appointments
+      .filter((a) => a.status !== "cancelled")
+      .map((a) => ({
+        assignedBarberId: a.assignedBarberId,
+        date: a.date,
+        startTime: a.startTime,
+        endTime: a.endTime,
+      }));
+  } else {
+    // Cliente público: consulta apenas horários ocupados anonimizados via RPC
+    const occRes = await supabase.rpc("get_occupied_slots", {
+      p_from_date: today,
+      p_to_date: toDate,
+    });
+
+    if (!occRes.error && Array.isArray(occRes.data)) {
+      occupiedSlots = (occRes.data as OccupiedSlotRow[]).map((r) => ({
+        assignedBarberId: r.assigned_barber_id,
+        date: r.date,
+        startTime: r.start_time,
+        endTime: r.end_time,
+      }));
+    }
   }
 
   const settings = settingsRes.data as SettingsRow | null;
@@ -202,11 +273,16 @@ export async function fetchBarbershopFromSupabase(): Promise<
     data: {
       services: ((servicesRes.data ?? []) as ServiceRow[]).map(mapServiceFromRow),
       barbers: ((barbersRes.data ?? []) as BarberRow[]).map(mapBarberFromRow),
-      businessHours: ((hoursRes.data ?? []) as BusinessHourRow[]).map(mapHourFromRow),
-      blockedSlots: ((blocksRes.data ?? []) as BlockedSlotRow[]).map(mapBlockFromRow),
-      appointments: ((apptsRes.data ?? []) as AppointmentRow[]).map(
-        mapAppointmentFromRow
+      businessHours: ((hoursRes.data ?? []) as BusinessHourRow[]).map(
+        mapHourFromRow
       ),
+      blockedSlots: ((blocksRes.data ?? []) as BlockedSlotRow[]).map(
+        mapBlockFromRow
+      ),
+      appointments,
+      occupiedSlots,
+      isAuthenticated,
+      adminEmail: session?.user?.email ?? null,
       profile: settings
         ? {
             name: settings.name,
@@ -220,6 +296,32 @@ export async function fetchBarbershopFromSupabase(): Promise<
         : null,
     },
   };
+}
+
+export async function dbFindMyAppointment(
+  code: string,
+  phone: string
+): Promise<{ data: Appointment | null; error: string | null }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return { data: null, error: null };
+  }
+
+  const { data, error } = await supabase.rpc("get_my_appointment", {
+    p_code: code.trim(),
+    p_phone: phone.trim(),
+  });
+
+  if (error) {
+    return { data: null, error: error.message };
+  }
+
+  const rows = (data ?? []) as AppointmentRow[];
+  if (rows.length === 0) {
+    return { data: null, error: null };
+  }
+
+  return { data: mapAppointmentFromRow(rows[0]), error: null };
 }
 
 export async function dbInsertAppointment(appt: Appointment) {

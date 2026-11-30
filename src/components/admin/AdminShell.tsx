@@ -12,6 +12,7 @@ import {
   Database,
   ExternalLink,
   LayoutDashboard,
+  Lock,
   LogOut,
   Menu,
   RefreshCw,
@@ -21,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { Button } from "@/components/ui/Button";
 import { useBarbershop } from "@/context/BarbershopContext";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
@@ -49,6 +51,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const {
     supabaseStatus,
+    isAuthenticated,
+    adminEmail,
     syncMessage,
     clearSyncMessage,
     refreshFromSupabase,
@@ -70,6 +74,39 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     router.push("/admin/login");
   }
 
+  // Quando o Supabase está conectado, apenas o administrador autenticado pode acessar os agendamentos
+  if (supabaseStatus === "connected" && !isAuthenticated) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-8 text-center">
+        <BrandLogo size="medium" />
+        <div className="mt-6 w-full max-w-sm rounded-2xl border border-border-subtle bg-surface p-6 shadow-xl">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-gold-500/40 bg-gold-500/10 text-gold-400">
+            <Lock className="h-5 w-5" />
+          </div>
+          <h1 className="mt-4 text-lg font-bold text-foreground">
+            Acesso restrito ao administrador
+          </h1>
+          <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+            A lista completa de agendamentos e configurações é privada. Faça
+            login com sua conta administrativa para continuar.
+          </p>
+          <div className="mt-5 space-y-2.5">
+            <Link href="/admin/login" className="block">
+              <Button size="lg" fullWidth>
+                Fazer login de administrador
+              </Button>
+            </Link>
+            <Link href="/" className="block">
+              <Button variant="secondary" size="md" fullWidth>
+                Voltar para área do cliente
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       {/* Sidebar Desktop */}
@@ -88,9 +125,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   : "bg-zinc-500"
               }`}
             />
-            <span className="text-zinc-400">
+            <span className="truncate text-zinc-400">
               {supabaseStatus === "connected"
-                ? "Supabase conectado"
+                ? adminEmail ?? "Admin autenticado"
                 : supabaseStatus === "missing_tables"
                 ? "Aguardando schema SQL"
                 : "Modo demonstração"}
