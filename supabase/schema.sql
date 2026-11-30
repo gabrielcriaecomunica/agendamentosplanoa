@@ -343,12 +343,17 @@ on conflict (id) do nothing;
 insert into public.business_hours (day_of_week, day_label, is_open, open_time, close_time, break_start, break_end) values
   (0, 'Domingo', false, '09:00', '14:00', null, null),
   (1, 'Segunda-feira', false, '09:00', '19:00', null, null),
-  (2, 'Terça-feira', true, '09:00', '20:00', '12:00', '13:00'),
-  (3, 'Quarta-feira', true, '09:00', '20:00', '12:00', '13:00'),
-  (4, 'Quinta-feira', true, '09:00', '20:00', '12:00', '13:00'),
-  (5, 'Sexta-feira', true, '09:00', '20:00', '12:00', '13:00'),
-  (6, 'Sábado', true, '09:00', '18:00', null, null)
-on conflict (day_of_week) do nothing;
+  (2, 'Terça-feira', true, '09:00', '20:00', '12:00', '14:00'),
+  (3, 'Quarta-feira', true, '09:00', '20:00', '12:00', '14:00'),
+  (4, 'Quinta-feira', true, '09:00', '20:00', '12:00', '14:00'),
+  (5, 'Sexta-feira', true, '09:00', '20:00', '12:00', '14:00'),
+  (6, 'Sábado', true, '09:00', '18:00', '12:00', '14:00')
+on conflict (day_of_week) do update set
+  is_open = excluded.is_open,
+  open_time = excluded.open_time,
+  close_time = excluded.close_time,
+  break_start = excluded.break_start,
+  break_end = excluded.break_end;
 
 -- ============================================================================
 -- 6. VINCULAR O ADMINISTRADOR AUTORIZADO (FELIPE)

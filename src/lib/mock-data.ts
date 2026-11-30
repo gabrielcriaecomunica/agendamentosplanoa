@@ -126,7 +126,7 @@ export const INITIAL_BUSINESS_HOURS: BusinessHour[] = [
     openTime: "09:00",
     closeTime: "20:00",
     breakStart: "12:00",
-    breakEnd: "13:00",
+    breakEnd: "14:00",
   },
   {
     dayOfWeek: 3,
@@ -135,7 +135,7 @@ export const INITIAL_BUSINESS_HOURS: BusinessHour[] = [
     openTime: "09:00",
     closeTime: "20:00",
     breakStart: "12:00",
-    breakEnd: "13:00",
+    breakEnd: "14:00",
   },
   {
     dayOfWeek: 4,
@@ -144,7 +144,7 @@ export const INITIAL_BUSINESS_HOURS: BusinessHour[] = [
     openTime: "09:00",
     closeTime: "20:00",
     breakStart: "12:00",
-    breakEnd: "13:00",
+    breakEnd: "14:00",
   },
   {
     dayOfWeek: 5,
@@ -153,7 +153,7 @@ export const INITIAL_BUSINESS_HOURS: BusinessHour[] = [
     openTime: "09:00",
     closeTime: "20:00",
     breakStart: "12:00",
-    breakEnd: "13:00",
+    breakEnd: "14:00",
   },
   {
     dayOfWeek: 6,
@@ -161,6 +161,8 @@ export const INITIAL_BUSINESS_HOURS: BusinessHour[] = [
     isOpen: true,
     openTime: "09:00",
     closeTime: "18:00",
+    breakStart: "12:00",
+    breakEnd: "14:00",
   },
 ];
 
