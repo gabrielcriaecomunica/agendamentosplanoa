@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Lock, Mail } from "lucide-react";
+import { ArrowLeft, Lock, User } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ShieldDivider } from "@/components/brand/ShieldDivider";
 import { Button } from "@/components/ui/Button";
@@ -16,7 +16,7 @@ export default function AdminLoginPage() {
   const { isAuthChecking, isAuthenticated, refreshFromSupabase } =
     useBarbershop();
 
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -39,15 +39,20 @@ export default function AdminLoginPage() {
       return;
     }
 
+    const normalized = identifier.trim().toLowerCase();
+    const loginEmail = normalized.includes("@")
+      ? normalized
+      : `${normalized}@planoa.local`;
+
     setLoading(true);
     const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
+      email: loginEmail,
       password,
     });
 
     if (authError || !data.user) {
       setLoading(false);
-      setError("E-mail ou senha inválidos. Verifique seus dados de acesso.");
+      setError("Usuário ou senha inválidos. Verifique seus dados de acesso.");
       return;
     }
 
@@ -96,21 +101,22 @@ export default function AdminLoginPage() {
         >
           <div>
             <label
-              htmlFor="admin-email"
+              htmlFor="admin-username"
               className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-zinc-400"
             >
-              E-mail do administrador
+              Usuário
             </label>
             <div className="relative">
-              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
               <input
-                id="admin-email"
-                type="email"
-                autoComplete="email"
+                id="admin-username"
+                type="text"
+                autoComplete="username"
+                autoCapitalize="none"
                 required
-                placeholder="seuemail@exemplo.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                placeholder="felipe"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
                 className="min-h-[48px] w-full rounded-xl border border-border-subtle bg-background pl-10 pr-3.5 text-sm text-foreground placeholder:text-zinc-500 focus:border-gold-500 focus:outline-none"
               />
             </div>

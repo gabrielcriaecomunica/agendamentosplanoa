@@ -133,7 +133,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               }`}
             />
             <span className="truncate text-zinc-400">
-              {adminEmail ?? "Administrador"}
+              {adminEmail
+                ? adminEmail.replace(/@planoa\.local$/i, "")
+                : "Administrador"}
             </span>
           </div>
         </div>

@@ -325,11 +325,11 @@ on conflict (day_of_week) do nothing;
 
 -- ============================================================================
 -- 6. VINCULAR O ADMINISTRADOR AUTORIZADO (FELIPE)
--- Após criar o usuário do Felipe em Authentication -> Users (Auto Confirm User),
--- substitua o e-mail abaixo pelo e-mail dele e execute este trecho (ou o script todo).
+-- Crie o usuário em Authentication -> Users com o e-mail "felipe@planoa.local"
+-- (Auto Confirm User marcado). No site, o Felipe digita apenas "felipe".
 -- ============================================================================
 insert into public.admin_users (user_id, label)
 select id, 'Felipe'
 from auth.users
-where lower(email) = lower('EMAIL_DO_FELIPE_AQUI')
+where lower(email) = lower('felipe@planoa.local')
 on conflict (user_id) do nothing;
