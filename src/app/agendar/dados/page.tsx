@@ -11,7 +11,6 @@ import { useBooking } from "@/context/BookingContext";
 import {
   formatCurrencyBRL,
   formatDateLongBR,
-  formatDuration,
   formatPhoneMask,
   isValidBrazilPhone,
 } from "@/lib/formatters";
@@ -135,9 +134,7 @@ export default function ClientDetailsPage() {
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
-                <span className="text-zinc-400">
-                  Valor ({formatDuration(selectedService.durationMinutes)})
-                </span>
+                <span className="text-zinc-400">Valor</span>
                 <span className="text-base font-bold text-gold-400">
                   {formatCurrencyBRL(selectedService.priceCents)}
                 </span>
