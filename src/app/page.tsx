@@ -143,9 +143,10 @@ export default function HomePage() {
             </h2>
             <Link
               href="/agendar/servico"
-              className="text-xs font-semibold text-gold-400 hover:underline"
+              className="inline-flex items-center gap-1 rounded-full border border-gold-500/50 bg-gold-500/15 px-3.5 py-1.5 text-sm font-bold text-gold-400 transition-colors hover:bg-gold-500/25 active:bg-gold-500/30"
             >
               Ver todos
+              <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
 
