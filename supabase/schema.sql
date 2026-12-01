@@ -108,6 +108,14 @@ create index if not exists idx_appointments_date on public.appointments(date);
 create index if not exists idx_appointments_assigned_barber on public.appointments(assigned_barber_id, date);
 create index if not exists idx_blocked_slots_date on public.blocked_slots(date);
 
+-- Habilita Realtime para atualização instantânea quando o app estiver aberto
+do $$
+begin
+  alter publication supabase_realtime add table public.appointments;
+exception when others then
+  null;
+end $$;
+
 -- 2. Função auxiliar de autorização via auth.uid() -------------------------
 
 create or replace function public.is_admin()

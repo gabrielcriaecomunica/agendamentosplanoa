@@ -18,9 +18,11 @@ import {
 } from "@/lib/mock-data";
 import {
   extractPhoneDigits,
+  formatDateShortBR,
   getInitials,
   toISODateLocal,
 } from "@/lib/formatters";
+import { playNewAppointmentAlert } from "@/lib/sound";
 import { minutesToTime, timeToMinutes } from "@/lib/slots";
 import { getSupabaseClient, supabaseConfig } from "@/lib/supabase/client";
 import {
@@ -69,6 +71,14 @@ interface PersistedStore {
   profile: BarbershopProfile;
 }
 
+export interface NewBookingAlert {
+  id: string;
+  clientName: string;
+  serviceName: string;
+  date: string;
+  startTime: string;
+}
+
 interface BarbershopSnapshot extends PersistedStore {
   todayISO: string;
   isHydrated: boolean;
@@ -78,6 +88,7 @@ interface BarbershopSnapshot extends PersistedStore {
   adminEmail: string | null;
   occupiedSlots: OccupiedSlot[];
   syncMessage: string | null;
+  newBookingAlert: NewBookingAlert | null;
 }
 
 interface BarbershopContextValue extends BarbershopSnapshot {
@@ -111,6 +122,7 @@ interface BarbershopContextValue extends BarbershopSnapshot {
   resetDemoData: () => void;
   refreshFromSupabase: () => Promise<void>;
   clearSyncMessage: () => void;
+  dismissNewBookingAlert: () => void;
 }
 
 function createDefaultStore(anchorDate: string): PersistedStore {
@@ -150,10 +162,13 @@ const SERVER_SNAPSHOT: BarbershopSnapshot = {
   isAuthenticated: false,
   adminEmail: null,
   syncMessage: null,
+  newBookingAlert: null,
 };
 
 let clientSnapshot: BarbershopSnapshot | null = null;
 const listeners = new Set<() => void>();
+const knownAppointmentIds = new Set<string>();
+let hasLoadedAdminAppointments = false;
 
 function notifyListeners() {
   for (const listener of listeners) {
@@ -197,6 +212,7 @@ function initClientSnapshot(): BarbershopSnapshot {
             isAuthenticated: false,
             adminEmail: null,
             syncMessage: null,
+            newBookingAlert: null,
           };
           return clientSnapshot;
         }
@@ -219,6 +235,7 @@ function initClientSnapshot(): BarbershopSnapshot {
     isAuthenticated: false,
     adminEmail: null,
     syncMessage: null,
+    newBookingAlert: null,
   };
   return clientSnapshot;
 }
@@ -338,9 +355,76 @@ export function BarbershopProvider({
     }
 
     const current = initClientSnapshot();
+    const loadedServices =
+      res.data.services.length > 0 ? res.data.services : current.services;
+
+    let detectedNewAlert: NewBookingAlert | null = current.newBookingAlert;
+
+    if (res.data.isAuthenticated) {
+      if (!hasLoadedAdminAppointments) {
+        for (const appt of res.data.appointments) {
+          knownAppointmentIds.add(appt.id);
+        }
+        hasLoadedAdminAppointments = true;
+      } else {
+        const freshNew = res.data.appointments.filter(
+          (a) => a.status !== "cancelled" && !knownAppointmentIds.has(a.id)
+        );
+        for (const appt of res.data.appointments) {
+          knownAppointmentIds.add(appt.id);
+        }
+
+        if (freshNew.length > 0) {
+          const latest = freshNew[freshNew.length - 1];
+          const srvName =
+            loadedServices.find((s) => s.id === latest.serviceId)?.name ??
+            "Atendimento";
+
+          detectedNewAlert = {
+            id: latest.id,
+            clientName: latest.clientName,
+            serviceName: srvName,
+            date: latest.date,
+            startTime: latest.startTime,
+          };
+
+          playNewAppointmentAlert();
+
+          // Garante notificação do sistema mesmo com o app aberto em primeiro plano
+          if (
+            typeof window !== "undefined" &&
+            "Notification" in window &&
+            Notification.permission === "granted" &&
+            "serviceWorker" in navigator
+          ) {
+            void navigator.serviceWorker
+              .getRegistration("/sw.js")
+              .then((reg) => {
+                if (reg) {
+                  return reg.showNotification("Novo agendamento — Plano A", {
+                    body: `${latest.clientName} · ${srvName} (${formatDateShortBR(
+                      latest.date
+                    )} às ${latest.startTime})`,
+                    icon: "/icons/icon-192.png",
+                    badge: "/icons/icon-192.png",
+                    tag: `planoa-${latest.id}`,
+                    data: { url: "/admin" },
+                  });
+                }
+                return undefined;
+              })
+              .catch(() => undefined);
+          }
+        }
+      }
+    } else {
+      knownAppointmentIds.clear();
+      hasLoadedAdminAppointments = false;
+      detectedNewAlert = null;
+    }
+
     setSnapshot({
-      services:
-        res.data.services.length > 0 ? res.data.services : current.services,
+      services: loadedServices,
       barbers: res.data.barbers.length > 0 ? res.data.barbers : current.barbers,
       businessHours:
         res.data.businessHours.length > 0
@@ -355,6 +439,7 @@ export function BarbershopProvider({
       profile: res.data.profile ?? current.profile,
       supabaseStatus: "connected",
       syncMessage: null,
+      newBookingAlert: detectedNewAlert,
     });
   }, []);
 
@@ -379,9 +464,44 @@ export function BarbershopProvider({
       void refreshFromSupabase();
     });
 
+    // Mantém o painel sincronizado enquanto o app estiver aberto
+    const channel = supabase
+      .channel("planoa-admin-appointments")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "appointments" },
+        () => {
+          void refreshFromSupabase();
+        }
+      )
+      .subscribe();
+
+    const pollTimer = window.setInterval(() => {
+      if (
+        document.visibilityState === "visible" &&
+        initClientSnapshot().isAuthenticated
+      ) {
+        void refreshFromSupabase();
+      }
+    }, 12000);
+
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === "PLANOA_NEW_BOOKING") {
+        void refreshFromSupabase();
+      }
+    };
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", handleSwMessage);
+    }
+
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
       subscription.subscription.unsubscribe();
+      void supabase.removeChannel(channel);
+      window.clearInterval(pollTimer);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+      }
     };
   }, [refreshFromSupabase]);
 
@@ -703,6 +823,10 @@ export function BarbershopProvider({
     setSnapshot({ syncMessage: null });
   }, []);
 
+  const dismissNewBookingAlert = useCallback(() => {
+    setSnapshot({ newBookingAlert: null });
+  }, []);
+
   const value = useMemo<BarbershopContextValue>(
     () => ({
       ...snapshot,
@@ -725,6 +849,7 @@ export function BarbershopProvider({
       resetDemoData,
       refreshFromSupabase,
       clearSyncMessage,
+      dismissNewBookingAlert,
     }),
     [
       snapshot,
@@ -747,6 +872,7 @@ export function BarbershopProvider({
       resetDemoData,
       refreshFromSupabase,
       clearSyncMessage,
+      dismissNewBookingAlert,
     ]
   );
 

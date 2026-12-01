@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Ban,
+  BellRing,
   CalendarDays,
   ClipboardList,
   Clock,
@@ -22,6 +23,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { PushNotificationMenuButton } from "@/components/admin/PushNotificationBanner";
 import { Button } from "@/components/ui/Button";
 import { useBarbershop } from "@/context/BarbershopContext";
+import { formatDateShortBR } from "@/lib/formatters";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Agenda do dia", shortLabel: "Hoje", icon: LayoutDashboard },
@@ -53,6 +55,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     adminEmail,
     syncMessage,
     clearSyncMessage,
+    newBookingAlert,
+    dismissNewBookingAlert,
     signOutAdmin,
   } = useBarbershop();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -210,6 +214,40 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7">
+          {newBookingAlert && (
+            <div className="mb-5 flex items-start justify-between gap-3 rounded-2xl border border-gold-500/70 bg-gold-500/15 px-4 py-3.5 shadow-lg">
+              <Link
+                href="/admin"
+                onClick={dismissNewBookingAlert}
+                className="flex items-start gap-3 min-w-0 flex-1"
+              >
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-500 text-background">
+                  <BellRing className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wider text-gold-400">
+                    Novo agendamento recebido
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-foreground">
+                    {newBookingAlert.clientName} · {newBookingAlert.serviceName}
+                  </p>
+                  <p className="text-xs text-zinc-300">
+                    {formatDateShortBR(newBookingAlert.date)} às{" "}
+                    {newBookingAlert.startTime}
+                  </p>
+                </div>
+              </Link>
+              <button
+                type="button"
+                onClick={dismissNewBookingAlert}
+                aria-label="Fechar alerta"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gold-400 hover:bg-white/5 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
           {syncMessage && (
             <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-crimson-700/60 bg-crimson-900/40 px-4 py-3 text-xs text-red-200">
               <div className="flex items-center gap-2">
