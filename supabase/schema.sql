@@ -338,6 +338,51 @@ $$;
 revoke all on function public.get_my_appointment(text, text) from public;
 grant execute on function public.get_my_appointment(text, text) to anon, authenticated;
 
+-- 2b) Permite ao cliente consultar exclusivamente os próprios agendamentos apenas pelo telefone exato (mínimo 10 dígitos)
+create or replace function public.get_my_appointments_by_phone(
+  p_phone text
+)
+returns table (
+  id text,
+  code text,
+  service_id text,
+  barber_id text,
+  assigned_barber_id text,
+  date date,
+  start_time text,
+  end_time text,
+  client_name text,
+  client_phone text,
+  status text,
+  created_at timestamptz
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select
+    a.id,
+    a.code,
+    a.service_id,
+    a.barber_id,
+    a.assigned_barber_id,
+    a.date,
+    a.start_time,
+    a.end_time,
+    a.client_name,
+    a.client_phone,
+    a.status,
+    a.created_at
+  from public.appointments a
+  where char_length(regexp_replace(p_phone, '\D', '', 'g')) >= 10
+    and regexp_replace(a.client_phone, '\D', '', 'g') = regexp_replace(p_phone, '\D', '', 'g')
+  order by a.date desc, a.start_time desc
+  limit 10;
+$$;
+
+revoke all on function public.get_my_appointments_by_phone(text) from public;
+grant execute on function public.get_my_appointments_by_phone(text) to anon, authenticated;
+
 -- 3) Retorna aparelhos do admin apenas para o servidor Vercel autenticado com VAPID_PRIVATE_KEY
 create or replace function public.get_push_targets_for_new_appointment(
   p_dispatch_secret text,

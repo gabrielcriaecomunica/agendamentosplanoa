@@ -336,6 +336,26 @@ export async function fetchBarbershopFromSupabase(): Promise<
   };
 }
 
+export async function dbFindMyAppointmentsByPhone(
+  phone: string
+): Promise<{ data: Appointment[]; error: string | null }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return { data: [], error: null };
+  }
+
+  const { data, error } = await supabase.rpc("get_my_appointments_by_phone", {
+    p_phone: phone.trim(),
+  });
+
+  if (error) {
+    return { data: [], error: error.message };
+  }
+
+  const rows = (data ?? []) as AppointmentRow[];
+  return { data: rows.map(mapAppointmentFromRow), error: null };
+}
+
 export async function dbFindMyAppointment(
   code: string,
   phone: string

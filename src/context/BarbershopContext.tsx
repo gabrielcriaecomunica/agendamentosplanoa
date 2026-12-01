@@ -32,6 +32,7 @@ import {
   dbDeleteCancelledAppointments,
   dbDeleteService,
   dbFindMyAppointment,
+  dbFindMyAppointmentsByPhone,
   dbInsertAppointment,
   dbInsertBlockedSlot,
   dbUpdateAppointmentStatus,
@@ -118,6 +119,9 @@ interface BarbershopContextValue extends BarbershopSnapshot {
     code: string,
     phone: string
   ) => Promise<{ appointment: Appointment | null; error: string | null }>;
+  findMyAppointmentsByPhone: (
+    phone: string
+  ) => Promise<{ appointments: Appointment[]; error: string | null }>;
   signOutAdmin: () => Promise<void>;
   resetDemoData: () => void;
   refreshFromSupabase: () => Promise<void>;
@@ -775,6 +779,30 @@ export function BarbershopProvider({
     }
   }, []);
 
+  const findMyAppointmentsByPhone = useCallback(
+    async (
+      phone: string
+    ): Promise<{ appointments: Appointment[]; error: string | null }> => {
+      const current = initClientSnapshot();
+      if (current.supabaseStatus === "connected") {
+        const res = await dbFindMyAppointmentsByPhone(phone);
+        return { appointments: res.data, error: res.error };
+      }
+
+      const phoneDigits = extractPhoneDigits(phone);
+      const found = current.appointments
+        .filter((a) => extractPhoneDigits(a.clientPhone) === phoneDigits)
+        .sort((a, b) => {
+          const dateCmp = b.date.localeCompare(a.date);
+          if (dateCmp !== 0) return dateCmp;
+          return b.startTime.localeCompare(a.startTime);
+        });
+
+      return { appointments: found, error: null };
+    },
+    []
+  );
+
   const findMyAppointment = useCallback(
     async (
       code: string,
@@ -845,6 +873,7 @@ export function BarbershopProvider({
       addBlockedSlot,
       removeBlockedSlot,
       findMyAppointment,
+      findMyAppointmentsByPhone,
       signOutAdmin,
       resetDemoData,
       refreshFromSupabase,
@@ -868,6 +897,7 @@ export function BarbershopProvider({
       addBlockedSlot,
       removeBlockedSlot,
       findMyAppointment,
+      findMyAppointmentsByPhone,
       signOutAdmin,
       resetDemoData,
       refreshFromSupabase,
