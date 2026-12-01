@@ -24,8 +24,10 @@ import {
 import { minutesToTime, timeToMinutes } from "@/lib/slots";
 import { getSupabaseClient, supabaseConfig } from "@/lib/supabase/client";
 import {
+  dbDeleteAppointment,
   dbDeleteBarber,
   dbDeleteBlockedSlot,
+  dbDeleteCancelledAppointments,
   dbDeleteService,
   dbFindMyAppointment,
   dbInsertAppointment,
@@ -95,6 +97,8 @@ interface BarbershopContextValue extends BarbershopSnapshot {
     clientPhone: string;
   }) => Promise<{ appointment?: Appointment; error?: string }>;
   updateAppointmentStatus: (id: string, status: AppointmentStatus) => void;
+  deleteAppointment: (id: string) => void;
+  deleteCancelledAppointments: () => void;
   updateBusinessHour: (dayOfWeek: number, patch: Partial<BusinessHour>) => void;
   updateSlotInterval: (minutes: number) => void;
   addBlockedSlot: (input: Omit<BlockedSlot, "id">) => void;
@@ -576,6 +580,26 @@ export function BarbershopProvider({
     []
   );
 
+  const deleteAppointment = useCallback((id: string) => {
+    updateClientStore((prev) => ({
+      ...prev,
+      appointments: prev.appointments.filter((a) => a.id !== id),
+    }));
+    if (initClientSnapshot().supabaseStatus === "connected") {
+      void dbDeleteAppointment(id).then(handleSupabaseWriteResult);
+    }
+  }, []);
+
+  const deleteCancelledAppointments = useCallback(() => {
+    updateClientStore((prev) => ({
+      ...prev,
+      appointments: prev.appointments.filter((a) => a.status !== "cancelled"),
+    }));
+    if (initClientSnapshot().supabaseStatus === "connected") {
+      void dbDeleteCancelledAppointments().then(handleSupabaseWriteResult);
+    }
+  }, []);
+
   const updateBusinessHour = useCallback(
     (dayOfWeek: number, patch: Partial<BusinessHour>) => {
       let updatedHour: BusinessHour | null = null;
@@ -690,6 +714,8 @@ export function BarbershopProvider({
       deleteBarber,
       createAppointment,
       updateAppointmentStatus,
+      deleteAppointment,
+      deleteCancelledAppointments,
       updateBusinessHour,
       updateSlotInterval,
       addBlockedSlot,
@@ -710,6 +736,8 @@ export function BarbershopProvider({
       deleteBarber,
       createAppointment,
       updateAppointmentStatus,
+      deleteAppointment,
+      deleteCancelledAppointments,
       updateBusinessHour,
       updateSlotInterval,
       addBlockedSlot,

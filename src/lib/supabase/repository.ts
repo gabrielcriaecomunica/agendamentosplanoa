@@ -394,6 +394,18 @@ export async function dbUpdateAppointmentStatus(
   return supabase.from("appointments").update({ status }).eq("id", id);
 }
 
+export async function dbDeleteAppointment(id: string) {
+  const supabase = getSupabaseClient();
+  if (!supabase) return { error: null };
+  return supabase.from("appointments").delete().eq("id", id);
+}
+
+export async function dbDeleteCancelledAppointments() {
+  const supabase = getSupabaseClient();
+  if (!supabase) return { error: null };
+  return supabase.from("appointments").delete().eq("status", "cancelled");
+}
+
 export async function dbUpsertService(service: Service) {
   const supabase = getSupabaseClient();
   if (!supabase) return { error: null };

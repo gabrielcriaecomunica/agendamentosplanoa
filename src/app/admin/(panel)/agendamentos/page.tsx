@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCheck, Search, X } from "lucide-react";
+import { CheckCheck, Search, Trash2, X } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { useBarbershop } from "@/context/BarbershopContext";
 import { formatCurrencyBRL, formatDateShortBR } from "@/lib/formatters";
@@ -15,14 +15,25 @@ const STATUS_FILTERS: { value: "all" | AppointmentStatus; label: string }[] = [
 ];
 
 export default function AdminAppointmentsListPage() {
-  const { appointments, services, barbers, updateAppointmentStatus } =
-    useBarbershop();
+  const {
+    appointments,
+    services,
+    barbers,
+    updateAppointmentStatus,
+    deleteAppointment,
+    deleteCancelledAppointments,
+  } = useBarbershop();
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | AppointmentStatus>(
     "all"
   );
   const [barberFilter, setBarberFilter] = useState<string>("all");
+
+  const cancelledCount = useMemo(
+    () => appointments.filter((a) => a.status === "cancelled").length,
+    [appointments]
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -50,13 +61,26 @@ export default function AdminAppointmentsListPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-gold-400">
-          Gestão
-        </p>
-        <h1 className="text-xl font-bold text-foreground sm:text-2xl">
-          Lista de agendamentos
-        </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-gold-400">
+            Gestão
+          </p>
+          <h1 className="text-xl font-bold text-foreground sm:text-2xl">
+            Lista de agendamentos
+          </h1>
+        </div>
+
+        {cancelledCount > 0 && (
+          <button
+            type="button"
+            onClick={deleteCancelledAppointments}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-crimson-700/60 bg-crimson-900/40 px-3.5 py-2 text-xs font-semibold text-red-200 hover:bg-crimson-700/50 cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" />
+            Limpar cancelados ({cancelledCount})
+          </button>
+        )}
       </div>
 
       {/* Busca e filtro por barbeiro */}
@@ -136,7 +160,7 @@ export default function AdminAppointmentsListPage() {
                       {appt.clientName}
                     </h2>
                     <p className="text-xs text-zinc-400">
-                      {appt.clientPhone} · {barber?.name ?? "Barbeiro"}
+                      {appt.clientPhone} · {barber?.name ?? "Felipe"}
                     </p>
                     <p className="mt-1 text-xs font-medium text-zinc-300">
                       {service?.name ?? "Serviço"}
@@ -173,6 +197,19 @@ export default function AdminAppointmentsListPage() {
                     >
                       <X className="h-3.5 w-3.5" />
                       Cancelar
+                    </button>
+                  </div>
+                )}
+
+                {appt.status === "cancelled" && (
+                  <div className="mt-3 flex justify-end border-t border-border-subtle pt-3">
+                    <button
+                      type="button"
+                      onClick={() => deleteAppointment(appt.id)}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-crimson-700/60 bg-crimson-900/40 px-3 text-xs font-semibold text-red-200 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Excluir
                     </button>
                   </div>
                 )}
