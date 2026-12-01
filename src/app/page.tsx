@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,14 +13,36 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ShieldDivider } from "@/components/brand/ShieldDivider";
+import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { useBarbershop } from "@/context/BarbershopContext";
 import { useBooking } from "@/context/BookingContext";
-import { formatCurrencyBRL, formatDuration } from "@/lib/formatters";
+import {
+  formatCurrencyBRL,
+  formatDuration,
+  parseISODateLocal,
+} from "@/lib/formatters";
+
+const WEEK_DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 export default function HomePage() {
   const router = useRouter();
-  const { services, profile, businessHours } = useBarbershop();
+  const { todayISO, services, profile, businessHours } = useBarbershop();
   const { selectService, resetBooking } = useBooking();
+  const [hoursModalOpen, setHoursModalOpen] = useState(false);
+
+  const todayWeekday = useMemo(
+    () => parseISODateLocal(todayISO).getDay(),
+    [todayISO]
+  );
+
+  const orderedBusinessHours = useMemo(
+    () =>
+      WEEK_DISPLAY_ORDER.map((day) =>
+        businessHours.find((h) => h.dayOfWeek === day)
+      ).filter((h): h is NonNullable<typeof h> => Boolean(h)),
+    [businessHours]
+  );
 
   const activeServices = services
     .filter((s) => s.active)
@@ -116,22 +139,29 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-start gap-3 rounded-2xl border border-border-subtle bg-surface p-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-crimson-900/50 border border-crimson-700/50 text-gold-400">
-              <Clock className="h-5 w-5" />
+          <button
+            type="button"
+            onClick={() => setHoursModalOpen(true)}
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-4 text-left transition-colors hover:border-gold-500/50 active:bg-surface-elevated cursor-pointer"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-crimson-900/50 border border-crimson-700/50 text-gold-400">
+                <Clock className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                  Atendimento
+                </p>
+                <p className="mt-0.5 text-sm font-medium text-foreground">
+                  {openDaysSummary || "Ter a Sáb"}
+                </p>
+                <p className="text-xs font-medium text-gold-400">
+                  Ver horários de funcionamento
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
-                Atendimento
-              </p>
-              <p className="mt-0.5 text-sm font-medium text-foreground">
-                {openDaysSummary || "Ter a Sáb"}
-              </p>
-              <p className="text-xs text-zinc-400">
-                Consulte horários em tempo real
-              </p>
-            </div>
-          </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-gold-400" />
+          </button>
         </section>
 
         {/* Serviços em destaque para acesso direto */}
@@ -181,6 +211,71 @@ export default function HomePage() {
       <footer className="border-t border-border-subtle py-5 text-center text-xs text-zinc-500">
         Barbearia Plano A · {profile.phone}
       </footer>
+
+      <Modal
+        open={hoursModalOpen}
+        onClose={() => setHoursModalOpen(false)}
+        title="Horários de funcionamento"
+      >
+        <div className="space-y-2.5">
+          {orderedBusinessHours.map((day) => {
+            const isToday = day.dayOfWeek === todayWeekday;
+            const timeLabel = !day.isOpen
+              ? "Fechado"
+              : day.breakStart && day.breakEnd
+              ? `${day.openTime}–${day.breakStart} · ${day.breakEnd}–${day.closeTime}`
+              : `${day.openTime}–${day.closeTime}`;
+
+            return (
+              <div
+                key={day.dayOfWeek}
+                className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-sm ${
+                  isToday
+                    ? "border-gold-500/50 bg-surface-elevated"
+                    : "border-border-subtle bg-background/70"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`font-medium ${
+                      day.isOpen ? "text-foreground" : "text-zinc-500"
+                    }`}
+                  >
+                    {day.dayLabel}
+                  </span>
+                  {isToday && (
+                    <span className="rounded-full bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-gold-400">
+                      Hoje
+                    </span>
+                  )}
+                </div>
+
+                <span
+                  className={`text-xs font-semibold ${
+                    day.isOpen ? "text-gold-400" : "text-zinc-500"
+                  }`}
+                >
+                  {timeLabel}
+                </span>
+              </div>
+            );
+          })}
+
+          <div className="pt-2">
+            <Button
+              size="lg"
+              fullWidth
+              onClick={() => {
+                setHoursModalOpen(false);
+                handleStartBooking();
+              }}
+            >
+              <CalendarCheck className="h-5 w-5" />
+              Agendar horário
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
