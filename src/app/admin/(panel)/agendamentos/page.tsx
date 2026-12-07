@@ -33,6 +33,7 @@ export default function AdminAppointmentsListPage() {
     "all"
   );
   const [barberFilter, setBarberFilter] = useState<string>("all");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const cancelledCount = useMemo(
     () => appointments.filter((a) => a.status === "cancelled").length,
@@ -253,6 +254,42 @@ export default function AdminAppointmentsListPage() {
                       <Trash2 className="h-3.5 w-3.5" />
                       Excluir
                     </button>
+                  </div>
+                )}
+
+                {isOwner && appt.status === "completed" && (
+                  <div className="mt-3 flex justify-end gap-2 border-t border-border-subtle pt-3">
+                    {confirmDeleteId === appt.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="inline-flex min-h-[34px] items-center rounded-lg border border-border-subtle bg-background px-3 text-xs font-medium text-zinc-300 cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            deleteAppointment(appt.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-crimson-700 bg-crimson-700 px-3 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Confirmar exclusão
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(appt.id)}
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border-subtle bg-background px-3 text-xs font-medium text-zinc-400 hover:border-crimson-700/60 hover:text-red-200 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Excluir
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

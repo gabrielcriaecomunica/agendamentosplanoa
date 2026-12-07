@@ -8,6 +8,8 @@ import {
   CircleDollarSign,
   History,
   Search,
+  Trash2,
+  X,
 } from "lucide-react";
 import { useBarbershop } from "@/context/BarbershopContext";
 import {
@@ -42,11 +44,13 @@ function formatMonthLabel(monthKey: string): string {
 }
 
 export default function AdminCompletedHistoryPage() {
-  const { appointments, services, barbers, isOwner } = useBarbershop();
+  const { appointments, services, barbers, isOwner, deleteAppointment } =
+    useBarbershop();
 
   const [query, setQuery] = useState("");
   const [barberFilter, setBarberFilter] = useState<string>("all");
   const [openMonths, setOpenMonths] = useState<Record<string, boolean>>({});
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const monthGroups = useMemo<MonthGroup[]>(() => {
     const q = query.trim().toLowerCase();
@@ -334,10 +338,46 @@ export default function AdminCompletedHistoryPage() {
                               </p>
                             </div>
 
-                            {isOwner && service && (
-                              <span className="shrink-0 text-sm font-bold text-gold-400">
-                                {formatCurrencyBRL(service.priceCents)}
-                              </span>
+                            {isOwner && (
+                              <div className="flex shrink-0 items-center gap-2">
+                                {service && (
+                                  <span className="text-sm font-bold text-gold-400">
+                                    {formatCurrencyBRL(service.priceCents)}
+                                  </span>
+                                )}
+                                {confirmDeleteId === appt.id ? (
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        deleteAppointment(appt.id);
+                                        setConfirmDeleteId(null);
+                                      }}
+                                      className="inline-flex h-8 items-center rounded-lg bg-crimson-700 px-2.5 text-[11px] font-semibold text-white cursor-pointer"
+                                    >
+                                      Confirmar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteId(null)}
+                                      aria-label="Cancelar exclusão"
+                                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-background text-zinc-400 hover:text-white cursor-pointer"
+                                    >
+                                      <X className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(appt.id)}
+                                    aria-label={`Excluir atendimento de ${appt.clientName}`}
+                                    title="Excluir atendimento concluído"
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-background text-zinc-400 hover:border-crimson-700/60 hover:text-red-300 cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
                         );
