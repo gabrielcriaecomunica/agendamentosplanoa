@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import {
   CalendarCheck2,
   ChevronDown,
@@ -140,22 +139,13 @@ export default function AdminCompletedHistoryPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-gold-400">
-            Histórico
-          </p>
-          <h1 className="text-xl font-bold text-foreground sm:text-2xl">
-            Atendimentos concluídos
-          </h1>
-        </div>
-
-        <Link
-          href="/admin/agendamentos"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-gold-500/40"
-        >
-          Ver lista geral
-        </Link>
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wider text-gold-400">
+          Histórico
+        </p>
+        <h1 className="text-xl font-bold text-foreground sm:text-2xl">
+          Atendimentos concluídos
+        </h1>
       </div>
 
       {/* Busca e filtro por barbeiro */}
