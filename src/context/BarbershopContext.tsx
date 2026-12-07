@@ -642,7 +642,7 @@ export function BarbershopProvider({
         startTime: input.startTime,
         endTime,
         clientName: input.clientName.trim(),
-        clientPhone: input.clientPhone.trim(),
+        clientPhone: input.clientPhone.trim() || "Sem contato",
         status: "confirmed",
         createdAt: new Date().toISOString(),
       };
