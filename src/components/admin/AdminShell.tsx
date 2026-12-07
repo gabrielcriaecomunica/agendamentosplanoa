@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -92,6 +92,33 @@ const NAV_ITEMS: AdminNavItem[] = [
   },
 ];
 
+const SWIPE_TABS = [
+  { href: "/admin", label: "Hoje" },
+  { href: "/admin/agendamentos", label: "Lista" },
+  { href: "/admin/historico", label: "Histórico" },
+  { href: "/admin/calendario", label: "Calendário" },
+];
+
+const SWIPE_THRESHOLD = 70;
+
+function shouldIgnoreSwipe(target: EventTarget | null): boolean {
+  let el = target as HTMLElement | null;
+  while (el && el !== document.body) {
+    const tag = el.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+      return true;
+    }
+    if (el.scrollWidth > el.clientWidth + 4) {
+      const overflowX = window.getComputedStyle(el).overflowX;
+      if (overflowX === "auto" || overflowX === "scroll") {
+        return true;
+      }
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -108,6 +135,95 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     signOutAdmin,
   } = useBarbershop();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [swipeHint, setSwipeHint] = useState<{
+    label: string;
+    direction: "right" | "left";
+    ready: boolean;
+  } | null>(null);
+
+  const swipeRef = useRef<{
+    startX: number;
+    startY: number;
+    active: boolean;
+    deltaX: number;
+    deltaY: number;
+  }>({ startX: 0, startY: 0, active: false, deltaX: 0, deltaY: 0 });
+
+  const currentSwipeIndex = SWIPE_TABS.findIndex((t) => t.href === pathname);
+
+  function handleSwipeTouchStart(e: React.TouchEvent) {
+    if (moreOpen || currentSwipeIndex === -1 || shouldIgnoreSwipe(e.target)) {
+      swipeRef.current.active = false;
+      return;
+    }
+    const touch = e.touches[0];
+    if (!touch) return;
+    swipeRef.current = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      active: true,
+      deltaX: 0,
+      deltaY: 0,
+    };
+  }
+
+  function handleSwipeTouchMove(e: React.TouchEvent) {
+    if (!swipeRef.current.active) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+
+    const deltaX = touch.clientX - swipeRef.current.startX;
+    const deltaY = touch.clientY - swipeRef.current.startY;
+    swipeRef.current.deltaX = deltaX;
+    swipeRef.current.deltaY = deltaY;
+
+    if (Math.abs(deltaY) > 28 && Math.abs(deltaY) >= Math.abs(deltaX)) {
+      swipeRef.current.active = false;
+      setSwipeHint(null);
+      return;
+    }
+
+    if (Math.abs(deltaX) > 24 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
+      // Arrastar para a direita avança na ordem das abas; arrastar para a esquerda volta
+      const nextIndex =
+        deltaX > 0 ? currentSwipeIndex + 1 : currentSwipeIndex - 1;
+      const targetTab = SWIPE_TABS[nextIndex];
+      if (!targetTab) {
+        setSwipeHint(null);
+        return;
+      }
+      setSwipeHint({
+        label: targetTab.label,
+        direction: deltaX > 0 ? "right" : "left",
+        ready: Math.abs(deltaX) >= SWIPE_THRESHOLD,
+      });
+    } else {
+      setSwipeHint(null);
+    }
+  }
+
+  function handleSwipeTouchEnd() {
+    if (!swipeRef.current.active) {
+      setSwipeHint(null);
+      return;
+    }
+
+    const { deltaX, deltaY } = swipeRef.current;
+    swipeRef.current.active = false;
+    setSwipeHint(null);
+
+    if (
+      Math.abs(deltaX) >= SWIPE_THRESHOLD &&
+      Math.abs(deltaX) > Math.abs(deltaY) * 1.5
+    ) {
+      const nextIndex =
+        deltaX > 0 ? currentSwipeIndex + 1 : currentSwipeIndex - 1;
+      const targetTab = SWIPE_TABS[nextIndex];
+      if (targetTab) {
+        router.push(targetTab.href);
+      }
+    }
+  }
 
   const visibleNavItems = isOwner
     ? NAV_ITEMS
@@ -269,7 +385,29 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7">
+        <main
+          onTouchStart={handleSwipeTouchStart}
+          onTouchMove={handleSwipeTouchMove}
+          onTouchEnd={handleSwipeTouchEnd}
+          onTouchCancel={handleSwipeTouchEnd}
+          className="relative mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-5 lg:px-8 lg:pb-10 lg:pt-7"
+        >
+          {swipeHint && (
+            <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center lg:hidden">
+              <div
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-lg backdrop-blur-md transition-colors ${
+                  swipeHint.ready
+                    ? "border-gold-500 bg-gold-500 text-background"
+                    : "border-gold-500/45 bg-surface-elevated/95 text-gold-400"
+                }`}
+              >
+                <span>
+                  {swipeHint.direction === "left" ? "←" : ""} {swipeHint.label}{" "}
+                  {swipeHint.direction === "right" ? "→" : ""}
+                </span>
+              </div>
+            </div>
+          )}
           {newBookingAlert && (
             <div className="mb-5 flex items-start justify-between gap-3 rounded-2xl border border-gold-500/70 bg-gold-500/15 px-4 py-3.5 shadow-lg">
               <Link
