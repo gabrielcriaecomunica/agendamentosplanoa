@@ -345,10 +345,9 @@ export function usePushNotifications() {
 }
 
 export function PushNotificationBanner() {
-  const { pushState, busy, feedback, enable, disable, sendTest } =
-    usePushNotifications();
+  const { pushState, busy, feedback, enable } = usePushNotifications();
 
-  if (pushState === "checking") {
+  if (pushState === "checking" || pushState === "enabled") {
     return null;
   }
 
@@ -382,41 +381,6 @@ export function PushNotificationBanner() {
           Notificações bloqueadas neste navegador. Libere nas permissões do site
           para receber avisos de novos agendamentos.
         </span>
-      </div>
-    );
-  }
-
-  if (pushState === "enabled") {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold-500/35 bg-surface px-4 py-3">
-        <div className="flex items-center gap-2.5 text-xs">
-          <BellRing className="h-4 w-4 shrink-0 text-gold-400" />
-          <div>
-            <p className="font-semibold text-foreground">
-              Alertas ativos neste aparelho
-            </p>
-            {feedback && <p className="text-gold-400">{feedback}</p>}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={sendTest}
-            className="min-h-[34px] rounded-lg border border-gold-500/40 bg-background px-3 text-xs font-semibold text-gold-400 hover:bg-gold-500/10 cursor-pointer disabled:opacity-50"
-          >
-            Testar
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={disable}
-            className="min-h-[34px] rounded-lg border border-border-subtle bg-background px-3 text-xs font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer disabled:opacity-50"
-          >
-            Desativar
-          </button>
-        </div>
       </div>
     );
   }
@@ -460,6 +424,10 @@ export function PushNotificationMenuButton({
   const [open, setOpen] = useState(false);
 
   const isEnabled = pushState === "enabled";
+
+  if (variant === "mobile-top" && isEnabled && !open) {
+    return null;
+  }
 
   return (
     <>
