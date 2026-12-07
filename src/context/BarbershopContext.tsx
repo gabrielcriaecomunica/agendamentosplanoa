@@ -107,6 +107,7 @@ interface BarbershopContextValue extends BarbershopSnapshot {
     startTime: string;
     clientName: string;
     clientPhone: string;
+    skipPushNotify?: boolean;
   }) => Promise<{ appointment?: Appointment; error?: string }>;
   updateAppointmentStatus: (id: string, status: AppointmentStatus) => void;
   deleteAppointment: (id: string) => void;
@@ -623,6 +624,7 @@ export function BarbershopProvider({
       startTime: string;
       clientName: string;
       clientPhone: string;
+      skipPushNotify?: boolean;
     }): Promise<{ appointment?: Appointment; error?: string }> => {
       const current = initClientSnapshot();
       const service = current.services.find((s) => s.id === input.serviceId);
@@ -645,6 +647,10 @@ export function BarbershopProvider({
         createdAt: new Date().toISOString(),
       };
 
+      if (input.skipPushNotify) {
+        knownAppointmentIds.add(created.id);
+      }
+
       if (supabaseConfig.isConfigured) {
         const res = await dbInsertAppointment(created);
         if (res?.error) {
@@ -655,12 +661,14 @@ export function BarbershopProvider({
           };
         }
 
-        void fetch("/api/push/notify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ appointmentId: created.id }),
-          keepalive: true,
-        }).catch(() => undefined);
+        if (!input.skipPushNotify) {
+          void fetch("/api/push/notify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ appointmentId: created.id }),
+            keepalive: true,
+          }).catch(() => undefined);
+        }
       }
 
       if (current.supabaseStatus === "connected" && !current.isAuthenticated) {

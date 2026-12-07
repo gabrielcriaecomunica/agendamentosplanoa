@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { WhatsAppReminderButton } from "@/components/admin/WhatsAppReminderButton";
 import { useBarbershop } from "@/context/BarbershopContext";
@@ -182,9 +183,20 @@ export default function AdminCalendarPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
-          {formatDateLongBR(selectedDate)}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
+            {formatDateLongBR(selectedDate)}
+          </h2>
+          {selectedDate >= todayISO && (
+            <Link
+              href={`/admin/agendar?date=${selectedDate}`}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-gold-500 px-3 py-1.5 text-xs font-semibold text-background hover:bg-gold-400"
+            >
+              <CalendarPlus className="h-3.5 w-3.5" />
+              Marcar nesta data
+            </Link>
+          )}
+        </div>
 
         {dayBlocks.length > 0 && (
           <div className="space-y-2">

@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCheck, Search, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { CalendarPlus, CheckCheck, Search, Trash2, X } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { WhatsAppReminderButton } from "@/components/admin/WhatsAppReminderButton";
 import { useBarbershop } from "@/context/BarbershopContext";
@@ -74,16 +75,25 @@ export default function AdminAppointmentsListPage() {
           </h1>
         </div>
 
-        {cancelledCount > 0 && (
-          <button
-            type="button"
-            onClick={deleteCancelledAppointments}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-crimson-700/60 bg-crimson-900/40 px-3.5 py-2 text-xs font-semibold text-red-200 hover:bg-crimson-700/50 cursor-pointer"
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/agendar"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gold-500 px-3.5 py-2 text-xs font-semibold text-background hover:bg-gold-400"
           >
-            <Trash2 className="h-4 w-4" />
-            Limpar cancelados ({cancelledCount})
-          </button>
-        )}
+            <CalendarPlus className="h-4 w-4" />
+            Marcar horário
+          </Link>
+          {cancelledCount > 0 && (
+            <button
+              type="button"
+              onClick={deleteCancelledAppointments}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-crimson-700/60 bg-crimson-900/40 px-3.5 py-2 text-xs font-semibold text-red-200 hover:bg-crimson-700/50 cursor-pointer"
+            >
+              <Trash2 className="h-4 w-4" />
+              Limpar cancelados ({cancelledCount})
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Busca e filtro por barbeiro */}
