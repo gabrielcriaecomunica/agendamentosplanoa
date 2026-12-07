@@ -58,11 +58,18 @@ export default function AdminAppointmentsListPage() {
         return true;
       })
       .sort((a, b) => {
-        const dateCmp = b.date.localeCompare(a.date);
+        const aIsUpcoming = a.date >= todayISO;
+        const bIsUpcoming = b.date >= todayISO;
+        if (aIsUpcoming !== bIsUpcoming) {
+          return aIsUpcoming ? -1 : 1;
+        }
+        const dateCmp = aIsUpcoming
+          ? a.date.localeCompare(b.date)
+          : b.date.localeCompare(a.date);
         if (dateCmp !== 0) return dateCmp;
         return a.startTime.localeCompare(b.startTime);
       });
-  }, [appointments, statusFilter, barberFilter, query]);
+  }, [appointments, statusFilter, barberFilter, query, todayISO]);
 
   return (
     <div className="space-y-5">
