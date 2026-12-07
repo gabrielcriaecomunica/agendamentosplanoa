@@ -72,14 +72,13 @@ export default function AdminBarbersPage() {
     text: string;
   } | null>(null);
 
-  // Modal dedicado para criar acesso ou trocar senha rapidamente
+  // Modal dedicado para trocar senha de acesso existente
   const [accessModalOpen, setAccessModalOpen] = useState(false);
   const [accessLabel, setAccessLabel] = useState("");
   const [accessUsername, setAccessUsername] = useState("");
   const [accessPassword, setAccessPassword] = useState("");
   const [accessSaving, setAccessSaving] = useState(false);
   const [accessFormError, setAccessFormError] = useState("");
-  const [editingExistingAccount, setEditingExistingAccount] = useState(false);
 
   const loadAccessAccounts = useCallback(async () => {
     if (!supabaseConfig.isConfigured) return;
@@ -139,17 +138,7 @@ export default function AdminBarbersPage() {
     setModalOpen(true);
   }
 
-  function openNewAccessModal(presetName = "") {
-    setEditingExistingAccount(false);
-    setAccessLabel(presetName);
-    setAccessUsername(suggestUsername(presetName));
-    setAccessPassword("");
-    setAccessFormError("");
-    setAccessModalOpen(true);
-  }
-
   function openEditPasswordModal(acc: BarberAccessAccount) {
-    setEditingExistingAccount(true);
     setAccessLabel(acc.label);
     setAccessUsername(acc.username);
     setAccessPassword("");
@@ -314,9 +303,7 @@ export default function AdminBarbersPage() {
     setAccessModalOpen(false);
     setAccessMessage({
       type: "success",
-      text: editingExistingAccount
-        ? `Senha atualizada para o usuário "${targetUser}".`
-        : `Acesso liberado! O barbeiro já pode entrar com "${targetUser}".`,
+      text: `Senha atualizada para o usuário "${targetUser}".`,
     });
   }
 
@@ -436,18 +423,6 @@ export default function AdminBarbersPage() {
                 <Pencil className="h-3.5 w-3.5 text-gold-400" />
                 Editar / Foto
               </button>
-              {supabaseConfig.isConfigured &&
-                accessConfigured &&
-                barber.name.trim().toLowerCase() !== "felipe" && (
-                  <button
-                    type="button"
-                    onClick={() => openNewAccessModal(barber.name)}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-gold-500/40 bg-gold-500/10 px-3 text-xs font-medium text-gold-400 hover:bg-gold-500/20 cursor-pointer"
-                  >
-                    <KeyRound className="h-3.5 w-3.5" />
-                    Criar login
-                  </button>
-                )}
               <button
                 type="button"
                 onClick={() => deleteBarber(barber.id)}
@@ -464,22 +439,9 @@ export default function AdminBarbersPage() {
       {/* Logins de acesso para barbeiros direto pelo painel */}
       {supabaseConfig.isConfigured && (
         <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              Barbeiros cadastrados
-            </h2>
-
-            {accessConfigured && (
-              <button
-                type="button"
-                onClick={() => openNewAccessModal()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-gold-500/50 bg-gold-500/10 px-3 text-xs font-semibold text-gold-400 hover:bg-gold-500/20 cursor-pointer"
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                Novo login
-              </button>
-            )}
-          </div>
+          <h2 className="text-sm font-semibold text-foreground">
+            Barbeiros cadastrados
+          </h2>
 
           {!accessConfigured ? (
             <p className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-3 text-xs leading-relaxed text-zinc-300">
@@ -699,39 +661,13 @@ export default function AdminBarbersPage() {
         </form>
       </Modal>
 
-      {/* Modal dedicado para criar acesso / trocar senha */}
+      {/* Modal dedicado para trocar senha de acesso */}
       <Modal
         open={accessModalOpen}
         onClose={() => setAccessModalOpen(false)}
-        title={
-          editingExistingAccount
-            ? "Alterar senha do barbeiro"
-            : "Novo login de barbeiro"
-        }
+        title="Alterar senha do barbeiro"
       >
         <form onSubmit={handleSaveAccessModal} className="space-y-4">
-          {!editingExistingAccount && (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-300">
-                Nome do barbeiro
-              </label>
-              <input
-                type="text"
-                required
-                value={accessLabel}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setAccessLabel(v);
-                  if (!accessUsername || accessUsername === suggestUsername(accessLabel)) {
-                    setAccessUsername(suggestUsername(v));
-                  }
-                }}
-                placeholder="Ex.: João"
-                className="min-h-[46px] w-full rounded-xl border border-border-subtle bg-background px-3.5 text-sm text-foreground focus:border-gold-500 focus:outline-none"
-              />
-            </div>
-          )}
-
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-300">
               Usuário de acesso
@@ -740,30 +676,20 @@ export default function AdminBarbersPage() {
               <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
               <input
                 type="text"
-                required
-                disabled={editingExistingAccount}
+                disabled
                 value={accessUsername}
-                onChange={(e) =>
-                  setAccessUsername(suggestUsername(e.target.value))
-                }
-                placeholder="joao"
                 className="min-h-[46px] w-full rounded-xl border border-border-subtle bg-background pl-10 pr-3.5 text-sm text-foreground focus:border-gold-500 focus:outline-none disabled:opacity-60"
               />
             </div>
             <p className="mt-1 text-[11px] text-zinc-500">
               No login do site ele digita apenas{" "}
-              <strong className="text-zinc-300">
-                {accessUsername || "joao"}
-              </strong>
-              .
+              <strong className="text-zinc-300">{accessUsername}</strong>.
             </p>
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-medium text-zinc-300">
-              {editingExistingAccount
-                ? "Nova senha (mín. 6 caracteres)"
-                : "Senha de acesso (mín. 6 caracteres)"}
+              Nova senha (mín. 6 caracteres)
             </label>
             <div className="relative">
               <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
