@@ -16,7 +16,6 @@ import { PushNotificationBanner } from "@/components/admin/PushNotificationBanne
 import { WhatsAppReminderButton } from "@/components/admin/WhatsAppReminderButton";
 import { useBarbershop } from "@/context/BarbershopContext";
 import {
-  formatCurrencyBRL,
   formatDateLongBR,
   formatDateShortBR,
 } from "@/lib/formatters";
@@ -45,11 +44,6 @@ export default function AdminDashboardPage() {
   const completedCount = todayAppointments.filter(
     (a) => a.status === "completed"
   ).length;
-
-  const estimatedRevenueCents = activeToday.reduce((acc, appt) => {
-    const srv = services.find((s) => s.id === appt.serviceId);
-    return acc + (srv?.priceCents ?? 0);
-  }, 0);
 
   function renderAppointmentCard(appt: Appointment, showDateBadge = false) {
     const service = services.find((s) => s.id === appt.serviceId);
@@ -186,11 +180,7 @@ export default function AdminDashboardPage() {
       <PushNotificationBanner />
 
       {/* Resumo objetivo */}
-      <section
-        className={`grid gap-2.5 sm:gap-4 ${
-          isOwner ? "grid-cols-3" : "grid-cols-2"
-        }`}
-      >
+      <section className="grid grid-cols-2 gap-2.5 sm:gap-4">
         <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-4">
           <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
             Hoje
@@ -215,18 +205,6 @@ export default function AdminDashboardPage() {
           </p>
           <p className="mt-0.5 text-[11px] text-zinc-500">hoje</p>
         </div>
-
-        {isOwner && (
-          <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-4">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-              Previsão
-            </p>
-            <p className="mt-1 text-lg font-bold text-gold-400 sm:text-2xl">
-              {formatCurrencyBRL(estimatedRevenueCents)}
-            </p>
-            <p className="mt-0.5 text-[11px] text-zinc-500">bruto do dia</p>
-          </div>
-        )}
       </section>
 
       {/* Horários de hoje */}
