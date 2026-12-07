@@ -184,9 +184,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
 
     if (Math.abs(deltaX) > 24 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
-      // Arrastar para a direita avança na ordem das abas; arrastar para a esquerda volta
-      const nextIndex =
-        deltaX > 0 ? currentSwipeIndex + 1 : currentSwipeIndex - 1;
+      // Deslizar o dedo para a esquerda avança para a próxima aba; para a direita volta
+      const advancing = deltaX < 0;
+      const nextIndex = advancing
+        ? currentSwipeIndex + 1
+        : currentSwipeIndex - 1;
       const targetTab = SWIPE_TABS[nextIndex];
       if (!targetTab) {
         setSwipeHint(null);
@@ -194,7 +196,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       }
       setSwipeHint({
         label: targetTab.label,
-        direction: deltaX > 0 ? "right" : "left",
+        direction: advancing ? "right" : "left",
         ready: Math.abs(deltaX) >= SWIPE_THRESHOLD,
       });
     } else {
@@ -217,7 +219,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       Math.abs(deltaX) > Math.abs(deltaY) * 1.5
     ) {
       const nextIndex =
-        deltaX > 0 ? currentSwipeIndex + 1 : currentSwipeIndex - 1;
+        deltaX < 0 ? currentSwipeIndex + 1 : currentSwipeIndex - 1;
       const targetTab = SWIPE_TABS[nextIndex];
       if (targetTab) {
         router.push(targetTab.href);
