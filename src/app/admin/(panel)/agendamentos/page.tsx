@@ -11,7 +11,6 @@ import type { AppointmentStatus } from "@/types/database";
 
 const STATUS_FILTERS: { value: "all" | AppointmentStatus; label: string }[] = [
   { value: "all", label: "Todos" },
-  { value: "confirmed", label: "Confirmados" },
   { value: "completed", label: "Concluídos" },
   { value: "cancelled", label: "Cancelados" },
 ];
