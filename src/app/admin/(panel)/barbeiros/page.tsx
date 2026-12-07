@@ -465,15 +465,9 @@ export default function AdminBarbersPage() {
       {supabaseConfig.isConfigured && (
         <section className="space-y-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">
-                Acessos ao painel (sem faturamento)
-              </h2>
-              <p className="text-xs text-zinc-400">
-                Barbeiros cadastrados aqui acessam apenas agendamentos e
-                histórico.
-              </p>
-            </div>
+            <h2 className="text-sm font-semibold text-foreground">
+              Barbeiros cadastrados
+            </h2>
 
             {accessConfigured && (
               <button
