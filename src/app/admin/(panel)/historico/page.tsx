@@ -148,11 +148,6 @@ export default function AdminCompletedHistoryPage() {
           <h1 className="text-xl font-bold text-foreground sm:text-2xl">
             Atendimentos concluídos
           </h1>
-          <p className="mt-1 text-xs text-zinc-400">
-            {isOwner
-              ? "Toque em um mês para abrir e visualizar o faturamento e os atendimentos concluídos."
-              : "Toque em um mês para consultar os atendimentos concluídos."}
-          </p>
         </div>
 
         <Link
