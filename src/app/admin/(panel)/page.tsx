@@ -3,11 +3,9 @@
 import Link from "next/link";
 import {
   Ban,
-  CalendarDays,
   CalendarPlus,
   CheckCheck,
   Clock,
-  History,
   Phone,
   X,
 } from "lucide-react";
@@ -151,13 +149,6 @@ export default function AdminDashboardPage() {
             <CalendarPlus className="h-4 w-4" />
             Marcar horário
           </Link>
-          <Link
-            href="/admin/historico"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-gold-500/40"
-          >
-            <History className="h-4 w-4 text-gold-400" />
-            Histórico
-          </Link>
           {isOwner && (
             <Link
               href="/admin/bloqueios"
@@ -167,13 +158,6 @@ export default function AdminDashboardPage() {
               Bloquear horário
             </Link>
           )}
-          <Link
-            href="/admin/calendario"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-gold-500/40"
-          >
-            <CalendarDays className="h-4 w-4 text-gold-400" />
-            Calendário
-          </Link>
         </div>
       </div>
 
