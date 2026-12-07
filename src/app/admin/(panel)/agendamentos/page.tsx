@@ -8,7 +8,6 @@ import {
   CheckCheck,
   ChevronDown,
   ChevronUp,
-  History,
   Search,
   Trash2,
   X,
@@ -271,13 +270,6 @@ export default function AdminAppointmentsListPage() {
           >
             <CalendarPlus className="h-4 w-4" />
             Marcar horário
-          </Link>
-          <Link
-            href="/admin/historico"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-gold-500/40"
-          >
-            <History className="h-4 w-4 text-gold-400" />
-            Histórico mensal
           </Link>
           {cancelledCount > 0 && (
             <button
