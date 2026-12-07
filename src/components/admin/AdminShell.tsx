@@ -12,11 +12,13 @@ import {
   ClipboardList,
   Clock,
   ExternalLink,
+  History,
   LayoutDashboard,
   Lock,
   LogOut,
   Menu,
   Scissors,
+  ShieldAlert,
   Users,
   X,
 } from "lucide-react";
@@ -26,13 +28,27 @@ import { Button } from "@/components/ui/Button";
 import { useBarbershop } from "@/context/BarbershopContext";
 import { formatDateShortBR } from "@/lib/formatters";
 
-const NAV_ITEMS = [
+interface AdminNavItem {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+  ownerOnly?: boolean;
+}
+
+const NAV_ITEMS: AdminNavItem[] = [
   { href: "/admin", label: "Agenda do dia", shortLabel: "Hoje", icon: LayoutDashboard },
   {
     href: "/admin/agendamentos",
     label: "Agendamentos",
     shortLabel: "Lista",
     icon: ClipboardList,
+  },
+  {
+    href: "/admin/historico",
+    label: "Histórico",
+    shortLabel: "Histórico",
+    icon: History,
   },
   {
     href: "/admin/calendario",
@@ -46,10 +62,34 @@ const NAV_ITEMS = [
     shortLabel: "Marcar",
     icon: CalendarPlus,
   },
-  { href: "/admin/servicos", label: "Serviços", shortLabel: "Serviços", icon: Scissors },
-  { href: "/admin/barbeiros", label: "Barbeiros", shortLabel: "Equipe", icon: Users },
-  { href: "/admin/horarios", label: "Horários", shortLabel: "Horários", icon: Clock },
-  { href: "/admin/bloqueios", label: "Bloqueios", shortLabel: "Bloqueios", icon: Ban },
+  {
+    href: "/admin/servicos",
+    label: "Serviços",
+    shortLabel: "Serviços",
+    icon: Scissors,
+    ownerOnly: true,
+  },
+  {
+    href: "/admin/barbeiros",
+    label: "Barbeiros",
+    shortLabel: "Equipe",
+    icon: Users,
+    ownerOnly: true,
+  },
+  {
+    href: "/admin/horarios",
+    label: "Horários",
+    shortLabel: "Horários",
+    icon: Clock,
+    ownerOnly: true,
+  },
+  {
+    href: "/admin/bloqueios",
+    label: "Bloqueios",
+    shortLabel: "Bloqueios",
+    icon: Ban,
+    ownerOnly: true,
+  },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -59,6 +99,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     isAuthChecking,
     supabaseStatus,
     isAuthenticated,
+    isOwner,
     adminEmail,
     syncMessage,
     clearSyncMessage,
@@ -68,11 +109,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   } = useBarbershop();
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const primaryMobileItems = NAV_ITEMS.slice(0, 3);
-  const secondaryMobileItems = NAV_ITEMS.slice(3);
+  const visibleNavItems = isOwner
+    ? NAV_ITEMS
+    : NAV_ITEMS.filter((item) => !item.ownerOnly);
+  const primaryMobileItems = visibleNavItems.slice(0, 3);
+  const secondaryMobileItems = visibleNavItems.slice(3);
   const isSecondaryActive = secondaryMobileItems.some(
     (item) => pathname === item.href
   );
+  const isRestrictedRoute =
+    !isOwner &&
+    NAV_ITEMS.some((item) => item.ownerOnly && item.href === pathname);
 
   useEffect(() => {
     if (!isAuthChecking && !isAuthenticated) {
@@ -147,13 +194,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <span className="truncate text-zinc-400">
               {adminEmail
                 ? adminEmail.replace(/@planoa\.local$/i, "")
-                : "Administrador"}
+                : isOwner
+                  ? "Felipe"
+                  : "Barbeiro"}
             </span>
           </div>
         </div>
 
         <nav className="flex-1 space-y-1 p-3">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (
@@ -272,7 +321,32 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-          {children}
+          {isRestrictedRoute ? (
+            <div className="rounded-2xl border border-border-subtle bg-surface p-6 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-gold-500/40 bg-gold-500/10 text-gold-400">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <h1 className="mt-4 text-lg font-bold text-foreground">
+                Acesso exclusivo do Felipe
+              </h1>
+              <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                Sua conta de barbeiro tem acesso aos agendamentos e ao histórico
+                de atendimentos concluídos.
+              </p>
+              <div className="mt-5 flex justify-center gap-2">
+                <Link href="/admin">
+                  <Button size="md">Ver agendamentos</Button>
+                </Link>
+                <Link href="/admin/historico">
+                  <Button variant="secondary" size="md">
+                    Ver histórico
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
         </main>
       </div>
 

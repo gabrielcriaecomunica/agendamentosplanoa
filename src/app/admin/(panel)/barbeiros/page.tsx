@@ -171,6 +171,24 @@ export default function AdminBarbersPage() {
         ))}
       </div>
 
+      <div className="rounded-2xl border border-gold-500/30 bg-gold-500/5 p-4 text-xs leading-relaxed text-zinc-300">
+        <p className="font-semibold text-gold-400">
+          Acesso de outros barbeiros ao painel
+        </p>
+        <p className="mt-1">
+          Para liberar login para outro barbeiro sem mostrar valores faturados,
+          crie o usuário dele no Supabase em{" "}
+          <span className="font-semibold text-foreground">
+            Authentication → Users
+          </span>{" "}
+          (ex.: <code className="text-gold-300">joao@planoa.local</code>) e
+          adicione o <code className="text-gold-300">user_id</code> na tabela{" "}
+          <code className="text-gold-300">admin_users</code>. No login do site
+          ele digita apenas o usuário (<code className="text-gold-300">joao</code>)
+          e vê somente agendamentos e histórico, sem faturamento.
+        </p>
+      </div>
+
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}

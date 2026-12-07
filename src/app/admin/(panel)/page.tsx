@@ -7,6 +7,7 @@ import {
   CalendarPlus,
   CheckCheck,
   Clock,
+  History,
   Phone,
   X,
 } from "lucide-react";
@@ -28,6 +29,7 @@ export default function AdminDashboardPage() {
     services,
     barbers,
     profile,
+    isOwner,
     updateAppointmentStatus,
   } = useBarbershop();
 
@@ -160,12 +162,21 @@ export default function AdminDashboardPage() {
             Marcar horário
           </Link>
           <Link
-            href="/admin/bloqueios"
+            href="/admin/historico"
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-gold-500/40"
           >
-            <Ban className="h-4 w-4 text-gold-400" />
-            Bloquear horário
+            <History className="h-4 w-4 text-gold-400" />
+            Histórico
           </Link>
+          {isOwner && (
+            <Link
+              href="/admin/bloqueios"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-gold-500/40"
+            >
+              <Ban className="h-4 w-4 text-gold-400" />
+              Bloquear horário
+            </Link>
+          )}
           <Link
             href="/admin/calendario"
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs font-medium text-zinc-200 hover:border-gold-500/40"
@@ -179,7 +190,11 @@ export default function AdminDashboardPage() {
       <PushNotificationBanner />
 
       {/* Resumo objetivo */}
-      <section className="grid grid-cols-3 gap-2.5 sm:gap-4">
+      <section
+        className={`grid gap-2.5 sm:gap-4 ${
+          isOwner ? "grid-cols-3" : "grid-cols-2"
+        }`}
+      >
         <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-4">
           <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
             Hoje
@@ -202,15 +217,17 @@ export default function AdminDashboardPage() {
           <p className="mt-0.5 text-[11px] text-zinc-500">hoje</p>
         </div>
 
-        <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-            Previsão
-          </p>
-          <p className="mt-1 text-lg font-bold text-gold-400 sm:text-2xl">
-            {formatCurrencyBRL(estimatedRevenueCents)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-zinc-500">bruto do dia</p>
-        </div>
+        {isOwner && (
+          <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-4">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              Previsão
+            </p>
+            <p className="mt-1 text-lg font-bold text-gold-400 sm:text-2xl">
+              {formatCurrencyBRL(estimatedRevenueCents)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-zinc-500">bruto do dia</p>
+          </div>
+        )}
       </section>
 
       {/* Horários de hoje */}

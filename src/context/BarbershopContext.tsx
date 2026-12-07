@@ -93,6 +93,7 @@ interface BarbershopSnapshot extends PersistedStore {
 }
 
 interface BarbershopContextValue extends BarbershopSnapshot {
+  isOwner: boolean;
   addService: (input: Omit<Service, "id" | "displayOrder">) => void;
   updateService: (id: string, patch: Partial<Service>) => void;
   deleteService: (id: string) => void;
@@ -863,9 +864,16 @@ export function BarbershopProvider({
     setSnapshot({ newBookingAlert: null });
   }, []);
 
+  const isOwner = useMemo(() => {
+    if (!supabaseConfig.isConfigured) return true;
+    if (!snapshot.isAuthenticated || !snapshot.adminEmail) return false;
+    return snapshot.adminEmail.trim().toLowerCase() === "felipe@planoa.local";
+  }, [snapshot.isAuthenticated, snapshot.adminEmail]);
+
   const value = useMemo<BarbershopContextValue>(
     () => ({
       ...snapshot,
+      isOwner,
       addService,
       updateService,
       deleteService,
@@ -890,6 +898,7 @@ export function BarbershopProvider({
     }),
     [
       snapshot,
+      isOwner,
       addService,
       updateService,
       deleteService,

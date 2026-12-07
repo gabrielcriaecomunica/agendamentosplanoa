@@ -46,6 +46,7 @@ function AdminBookAppointmentForm() {
     occupiedSlots,
     blockedSlots,
     profile,
+    isOwner,
     createAppointment,
   } = useBarbershop();
 
@@ -386,8 +387,9 @@ function AdminBookAppointmentForm() {
                   >
                     {activeServices.map((srv) => (
                       <option key={srv.id} value={srv.id}>
-                        {srv.name} — {formatCurrencyBRL(srv.priceCents)} (
-                        {formatDuration(srv.durationMinutes)})
+                        {isOwner
+                          ? `${srv.name} — ${formatCurrencyBRL(srv.priceCents)} (${formatDuration(srv.durationMinutes)})`
+                          : `${srv.name} (${formatDuration(srv.durationMinutes)})`}
                       </option>
                     ))}
                   </select>
