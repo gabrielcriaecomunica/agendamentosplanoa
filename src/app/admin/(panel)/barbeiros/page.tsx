@@ -59,9 +59,9 @@ export default function AdminBarbersPage() {
   const [processingPhoto, setProcessingPhoto] = useState(false);
 
   // Dados de login opcional direto no cadastro de barbeiro
-  const [enableLogin, setEnableLogin] = useState(false);
   const [loginUsername, setLoginUsername] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [modalError, setModalError] = useState("");
   const [savingBarber, setSavingBarber] = useState(false);
 
   // Lista de acessos cadastrados
@@ -117,9 +117,9 @@ export default function AdminBarbersPage() {
     setSpecialty("");
     setAvatarUrl(undefined);
     setPhotoError("");
-    setEnableLogin(false);
     setLoginUsername("");
     setLoginPassword("");
+    setModalError("");
     setAccessMessage(null);
     setModalOpen(true);
   }
@@ -131,9 +131,9 @@ export default function AdminBarbersPage() {
     setSpecialty(barber.specialty);
     setAvatarUrl(barber.avatarUrl);
     setPhotoError("");
-    setEnableLogin(false);
     setLoginUsername(suggestUsername(barber.name));
     setLoginPassword("");
+    setModalError("");
     setAccessMessage(null);
     setModalOpen(true);
   }
@@ -205,25 +205,26 @@ export default function AdminBarbersPage() {
     if (!name.trim()) return;
 
     const cleanName = name.trim();
+    const cleanPassword = loginPassword.trim();
+    const wantsLogin = Boolean(cleanPassword);
 
-    if (enableLogin) {
+    if (wantsLogin) {
       const candidateUser = suggestUsername(loginUsername || cleanName);
       if (candidateUser.length < 3) {
-        setAccessMessage({
-          type: "error",
-          text: "Informe um usuário de acesso com pelo menos 3 caracteres.",
-        });
+        setModalError(
+          "Informe um usuário de acesso com pelo menos 3 caracteres."
+        );
         return;
       }
-      if (loginPassword.trim().length < 6) {
-        setAccessMessage({
-          type: "error",
-          text: "Informe uma senha com pelo menos 6 caracteres para liberar o acesso.",
-        });
+      if (cleanPassword.length < 6) {
+        setModalError(
+          "Informe uma senha com pelo menos 6 caracteres para criar o login."
+        );
         return;
       }
     }
 
+    setModalError("");
     setSavingBarber(true);
 
     if (editing) {
@@ -243,23 +244,19 @@ export default function AdminBarbersPage() {
       });
     }
 
-    if (enableLogin && supabaseConfig.isConfigured) {
+    if (wantsLogin && supabaseConfig.isConfigured && accessConfigured) {
       const targetUser = suggestUsername(loginUsername || cleanName);
       const res = await saveBarberAccess({
         username: targetUser,
-        password: loginPassword.trim(),
+        password: cleanPassword,
         label: cleanName,
       });
       setSavingBarber(false);
 
       if (!res.ok) {
-        setAccessMessage({
-          type: "error",
-          text:
-            res.message ??
-            "Barbeiro salvo, mas não foi possível criar o login.",
-        });
-        setModalOpen(false);
+        setModalError(
+          res.message ?? "Barbeiro salvo, mas não foi possível criar o login."
+        );
         return;
       }
 
@@ -557,7 +554,13 @@ export default function AdminBarbersPage() {
               type="text"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                const nextName = e.target.value;
+                setName(nextName);
+                if (!loginUsername || loginUsername === suggestUsername(name)) {
+                  setLoginUsername(suggestUsername(nextName));
+                }
+              }}
               placeholder="Ex.: João"
               className="min-h-[46px] w-full rounded-xl border border-border-subtle bg-background px-3.5 text-sm text-foreground focus:border-gold-500 focus:outline-none"
             />
@@ -589,55 +592,49 @@ export default function AdminBarbersPage() {
             />
           </div>
 
-          {supabaseConfig.isConfigured && accessConfigured && (
+          {supabaseConfig.isConfigured &&
+            accessConfigured &&
+            (!editing || editing.name.trim().toLowerCase() !== "felipe") && (
             <div className="space-y-3 rounded-2xl border border-border-subtle bg-background/70 p-3.5">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={enableLogin}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setEnableLogin(checked);
-                    if (checked && !loginUsername && name) {
-                      setLoginUsername(suggestUsername(name));
-                    }
-                  }}
-                  className="h-4 w-4 accent-gold-500"
-                />
-                Criar login de acesso para este barbeiro
-              </label>
+              <p className="text-xs font-semibold text-gold-400">
+                Login de acesso ao painel
+              </p>
 
-              {enableLogin && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-zinc-400">
-                      Usuário (sem espaços)
-                    </label>
-                    <input
-                      type="text"
-                      value={loginUsername}
-                      onChange={(e) =>
-                        setLoginUsername(suggestUsername(e.target.value))
-                      }
-                      placeholder="Ex.: joao"
-                      className="min-h-[42px] w-full rounded-xl border border-border-subtle bg-surface px-3 text-sm text-foreground focus:border-gold-500 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-zinc-400">
-                      Senha (mín. 6 dígitos)
-                    </label>
-                    <input
-                      type="password"
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="••••••"
-                      className="min-h-[42px] w-full rounded-xl border border-border-subtle bg-surface px-3 text-sm text-foreground focus:border-gold-500 focus:outline-none"
-                    />
-                  </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">
+                    Usuário (sem espaços)
+                  </label>
+                  <input
+                    type="text"
+                    value={loginUsername}
+                    onChange={(e) =>
+                      setLoginUsername(suggestUsername(e.target.value))
+                    }
+                    placeholder="Ex.: joao"
+                    className="min-h-[42px] w-full rounded-xl border border-border-subtle bg-surface px-3 text-sm text-foreground focus:border-gold-500 focus:outline-none"
+                  />
                 </div>
-              )}
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">
+                    Senha (mín. 6 dígitos)
+                  </label>
+                  <input
+                    type="password"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder={editing ? "Opcional para alterar" : "••••••"}
+                    className="min-h-[42px] w-full rounded-xl border border-border-subtle bg-surface px-3 text-sm text-foreground focus:border-gold-500 focus:outline-none"
+                  />
+                </div>
+              </div>
             </div>
+          )}
+
+          {modalError && (
+            <p className="rounded-xl border border-crimson-700/60 bg-crimson-900/40 px-3 py-2 text-xs text-red-200">
+              {modalError}
+            </p>
           )}
 
           <div className="flex gap-2 pt-2">
