@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { PushNotificationBanner } from "@/components/admin/PushNotificationBanner";
+import { WhatsAppReminderButton } from "@/components/admin/WhatsAppReminderButton";
 import { useBarbershop } from "@/context/BarbershopContext";
 import {
   formatCurrencyBRL,
@@ -25,6 +26,7 @@ export default function AdminDashboardPage() {
     appointments,
     services,
     barbers,
+    profile,
     updateAppointmentStatus,
   } = useBarbershop();
 
@@ -87,10 +89,23 @@ export default function AdminDashboardPage() {
                   {barber?.name ?? "Felipe"}
                 </span>
               </p>
-              <p className="mt-1 inline-flex items-center gap-1 text-xs text-zinc-400">
-                <Phone className="h-3 w-3 text-gold-400" />
-                {appt.clientPhone}
-              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 text-xs text-zinc-400">
+                  <Phone className="h-3 w-3 text-gold-400" />
+                  {appt.clientPhone}
+                </span>
+                {appt.status !== "cancelled" && appt.status !== "completed" && (
+                  <WhatsAppReminderButton
+                    clientName={appt.clientName}
+                    clientPhone={appt.clientPhone}
+                    serviceName={service?.name ?? "Atendimento"}
+                    date={appt.date}
+                    startTime={appt.startTime}
+                    todayISO={todayISO}
+                    address={profile.address}
+                  />
+                )}
+              </div>
             </div>
           </div>
 

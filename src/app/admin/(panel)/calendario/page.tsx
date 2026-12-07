@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { WhatsAppReminderButton } from "@/components/admin/WhatsAppReminderButton";
 import { useBarbershop } from "@/context/BarbershopContext";
 import {
   formatDateLongBR,
@@ -14,7 +15,7 @@ import {
 const WEEK_HEADERS = ["D", "S", "T", "Q", "Q", "S", "S"];
 
 export default function AdminCalendarPage() {
-  const { todayISO, appointments, services, barbers, blockedSlots } =
+  const { todayISO, appointments, services, barbers, blockedSlots, profile } =
     useBarbershop();
 
   const todayParsed = useMemo(() => parseISODateLocal(todayISO), [todayISO]);
@@ -236,7 +237,22 @@ export default function AdminCalendarPage() {
                       {service?.name} · {barber?.name}
                     </p>
                   </div>
-                  <StatusBadge status={appt.status} />
+                  <div className="flex shrink-0 items-center gap-2">
+                    {appt.status !== "cancelled" &&
+                      appt.status !== "completed" && (
+                        <WhatsAppReminderButton
+                          clientName={appt.clientName}
+                          clientPhone={appt.clientPhone}
+                          serviceName={service?.name ?? "Atendimento"}
+                          date={appt.date}
+                          startTime={appt.startTime}
+                          todayISO={todayISO}
+                          address={profile.address}
+                          compact
+                        />
+                      )}
+                    <StatusBadge status={appt.status} />
+                  </div>
                 </div>
               );
             })}

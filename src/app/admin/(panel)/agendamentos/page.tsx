@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { CheckCheck, Search, Trash2, X } from "lucide-react";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { WhatsAppReminderButton } from "@/components/admin/WhatsAppReminderButton";
 import { useBarbershop } from "@/context/BarbershopContext";
 import { formatCurrencyBRL, formatDateShortBR } from "@/lib/formatters";
 import type { AppointmentStatus } from "@/types/database";
@@ -16,9 +17,11 @@ const STATUS_FILTERS: { value: "all" | AppointmentStatus; label: string }[] = [
 
 export default function AdminAppointmentsListPage() {
   const {
+    todayISO,
     appointments,
     services,
     barbers,
+    profile,
     updateAppointmentStatus,
     deleteAppointment,
     deleteCancelledAppointments,
@@ -159,9 +162,23 @@ export default function AdminAppointmentsListPage() {
                     <h2 className="mt-1 text-base font-semibold text-foreground">
                       {appt.clientName}
                     </h2>
-                    <p className="text-xs text-zinc-400">
-                      {appt.clientPhone} · {barber?.name ?? "Felipe"}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <p className="text-xs text-zinc-400">
+                        {appt.clientPhone} · {barber?.name ?? "Felipe"}
+                      </p>
+                      {appt.status !== "cancelled" &&
+                        appt.status !== "completed" && (
+                          <WhatsAppReminderButton
+                            clientName={appt.clientName}
+                            clientPhone={appt.clientPhone}
+                            serviceName={service?.name ?? "Atendimento"}
+                            date={appt.date}
+                            startTime={appt.startTime}
+                            todayISO={todayISO}
+                            address={profile.address}
+                          />
+                        )}
+                    </div>
                     <p className="mt-1 text-xs font-medium text-zinc-300">
                       {service?.name ?? "Serviço"}
                       {service && (
