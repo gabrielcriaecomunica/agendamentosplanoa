@@ -13,6 +13,7 @@ export function buildClientReminderWhatsAppUrl(params: {
   clientName: string;
   clientPhone: string;
   serviceName: string;
+  barberName?: string;
   date: string;
   startTime: string;
   todayISO: string;
@@ -21,13 +22,28 @@ export function buildClientReminderWhatsAppUrl(params: {
   const waDigits = toBrazilWhatsAppDigits(params.clientPhone);
   if (!waDigits) return null;
 
-  const firstName = params.clientName.trim().split(/\s+/)[0] || "cliente";
-  const whenText =
-    params.date === params.todayISO
-      ? `hoje às ${params.startTime}`
-      : `${formatDateLongBR(params.date)} às ${params.startTime}`;
+  const firstName = params.clientName.trim().split(/\s+/)[0] || "parceiro";
+  const isToday = params.date === params.todayISO;
+  const whenLine = isToday
+    ? `Hoje às *${params.startTime}*`
+    : `${formatDateLongBR(params.date)} às *${params.startTime}*`;
 
-  const message = `Olá, ${firstName}! Passando para lembrar do seu agendamento ${whenText} (${params.serviceName}) na Barbearia Plano A (${params.address}). Te esperamos!`;
+  const lines = [
+    `Fala, *${firstName}*! Tudo certo? 💈`,
+    ``,
+    isToday
+      ? `Passando pra lembrar que hoje é dia de dar aquele trato no visual aqui na *Barbearia Plano A*!`
+      : `Passando pra lembrar do seu horário reservado aqui na *Barbearia Plano A*!`,
+    ``,
+    `✂️ *Serviço:* ${params.serviceName}`,
+    ...(params.barberName ? [`💈 *Barbeiro:* ${params.barberName}`] : []),
+    `📅 *Quando:* ${whenLine}`,
+    ...(params.address.trim() ? [`📍 *Endereço:* ${params.address.trim()}`] : []),
+    ``,
+    `Sua cadeira já está garantida. Se surgir qualquer imprevisto, é só avisar por aqui. Te esperamos! 👊`,
+  ];
+
+  const message = lines.join("\n");
 
   return `https://wa.me/${waDigits}?text=${encodeURIComponent(message)}`;
 }

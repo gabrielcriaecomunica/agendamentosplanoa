@@ -244,6 +244,7 @@ export default function AdminCalendarPage() {
                           clientName={appt.clientName}
                           clientPhone={appt.clientPhone}
                           serviceName={service?.name ?? "Atendimento"}
+                          barberName={barber?.name}
                           date={appt.date}
                           startTime={appt.startTime}
                           todayISO={todayISO}

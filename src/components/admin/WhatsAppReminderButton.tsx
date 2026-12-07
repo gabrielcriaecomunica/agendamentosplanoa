@@ -5,6 +5,7 @@ interface WhatsAppReminderButtonProps {
   clientName: string;
   clientPhone: string;
   serviceName: string;
+  barberName?: string;
   date: string;
   startTime: string;
   todayISO: string;
@@ -16,6 +17,7 @@ export function WhatsAppReminderButton({
   clientName,
   clientPhone,
   serviceName,
+  barberName,
   date,
   startTime,
   todayISO,
@@ -26,6 +28,7 @@ export function WhatsAppReminderButton({
     clientName,
     clientPhone,
     serviceName,
+    barberName,
     date,
     startTime,
     todayISO,

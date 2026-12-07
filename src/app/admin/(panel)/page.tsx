@@ -99,6 +99,7 @@ export default function AdminDashboardPage() {
                     clientName={appt.clientName}
                     clientPhone={appt.clientPhone}
                     serviceName={service?.name ?? "Atendimento"}
+                    barberName={barber?.name}
                     date={appt.date}
                     startTime={appt.startTime}
                     todayISO={todayISO}
