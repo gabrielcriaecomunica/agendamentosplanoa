@@ -140,6 +140,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     direction: "right" | "left";
     ready: boolean;
   } | null>(null);
+  const [swipeVisual, setSwipeVisual] = useState<{
+    dragX: number;
+    isDragging: boolean;
+    settling: boolean;
+    exitingPathname: string | null;
+  }>({ dragX: 0, isDragging: false, settling: false, exitingPathname: null });
+  const [entryAnimation, setEntryAnimation] = useState<{
+    forPath: string;
+    direction: "from-right" | "from-left";
+  } | null>(null);
 
   const swipeRef = useRef<{
     startX: number;
@@ -148,8 +158,38 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     deltaX: number;
     deltaY: number;
   }>({ startX: 0, startY: 0, active: false, deltaX: 0, deltaY: 0 });
+  const navTimerRef = useRef<number | null>(null);
 
   const currentSwipeIndex = SWIPE_TABS.findIndex((t) => t.href === pathname);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    for (const tab of SWIPE_TABS) {
+      router.prefetch(tab.href);
+    }
+  }, [isAuthenticated, router]);
+
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current !== null) {
+        window.clearTimeout(navTimerRef.current);
+      }
+    };
+  }, []);
+
+  function prepareTabEntry(targetHref: string) {
+    const targetIdx = SWIPE_TABS.findIndex((t) => t.href === targetHref);
+    if (
+      currentSwipeIndex !== -1 &&
+      targetIdx !== -1 &&
+      targetIdx !== currentSwipeIndex
+    ) {
+      setEntryAnimation({
+        forPath: targetHref,
+        direction: targetIdx > currentSwipeIndex ? "from-right" : "from-left",
+      });
+    }
+  }
 
   function handleSwipeTouchStart(e: React.TouchEvent) {
     if (moreOpen || currentSwipeIndex === -1 || shouldIgnoreSwipe(e.target)) {
@@ -180,17 +220,34 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     if (Math.abs(deltaY) > 28 && Math.abs(deltaY) >= Math.abs(deltaX)) {
       swipeRef.current.active = false;
       setSwipeHint(null);
+      setSwipeVisual((prev) =>
+        prev.dragX !== 0
+          ? { dragX: 0, isDragging: false, settling: true, exitingPathname: null }
+          : { dragX: 0, isDragging: false, settling: false, exitingPathname: null }
+      );
       return;
     }
 
-    if (Math.abs(deltaX) > 24 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
+    if (Math.abs(deltaX) > 12 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
       // Deslizar o dedo para a esquerda avança para a próxima aba; para a direita volta
       const advancing = deltaX < 0;
       const nextIndex = advancing
         ? currentSwipeIndex + 1
         : currentSwipeIndex - 1;
       const targetTab = SWIPE_TABS[nextIndex];
-      if (!targetTab) {
+
+      const clampedDrag = targetTab
+        ? Math.max(-140, Math.min(140, Math.round(deltaX * 0.72)))
+        : Math.max(-28, Math.min(28, Math.round(deltaX * 0.18)));
+
+      setSwipeVisual({
+        dragX: clampedDrag,
+        isDragging: true,
+        settling: false,
+        exitingPathname: null,
+      });
+
+      if (!targetTab || Math.abs(deltaX) <= 22) {
         setSwipeHint(null);
         return;
       }
@@ -207,6 +264,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   function handleSwipeTouchEnd() {
     if (!swipeRef.current.active) {
       setSwipeHint(null);
+      setSwipeVisual((prev) =>
+        prev.exitingPathname
+          ? prev
+          : prev.dragX !== 0
+            ? { dragX: 0, isDragging: false, settling: true, exitingPathname: null }
+            : { dragX: 0, isDragging: false, settling: false, exitingPathname: null }
+      );
       return;
     }
 
@@ -218,14 +282,80 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       Math.abs(deltaX) >= SWIPE_THRESHOLD &&
       Math.abs(deltaX) > Math.abs(deltaY) * 1.5
     ) {
-      const nextIndex =
-        deltaX < 0 ? currentSwipeIndex + 1 : currentSwipeIndex - 1;
+      const advancing = deltaX < 0;
+      const nextIndex = advancing
+        ? currentSwipeIndex + 1
+        : currentSwipeIndex - 1;
       const targetTab = SWIPE_TABS[nextIndex];
       if (targetTab) {
-        router.push(targetTab.href);
+        setEntryAnimation({
+          forPath: targetTab.href,
+          direction: advancing ? "from-right" : "from-left",
+        });
+        setSwipeVisual({
+          dragX: advancing ? -160 : 160,
+          isDragging: false,
+          settling: false,
+          exitingPathname: pathname,
+        });
+
+        if (navTimerRef.current !== null) {
+          window.clearTimeout(navTimerRef.current);
+        }
+        navTimerRef.current = window.setTimeout(() => {
+          router.push(targetTab.href);
+          navTimerRef.current = window.setTimeout(() => {
+            setSwipeVisual({
+              dragX: 0,
+              isDragging: false,
+              settling: false,
+              exitingPathname: null,
+            });
+          }, 400);
+        }, 105);
+        return;
       }
     }
+
+    setSwipeVisual((prev) =>
+      prev.dragX !== 0
+        ? { dragX: 0, isDragging: false, settling: true, exitingPathname: null }
+        : { dragX: 0, isDragging: false, settling: false, exitingPathname: null }
+    );
   }
+
+  const isExitingCurrent = swipeVisual.exitingPathname === pathname;
+  const isDraggingCurrent = swipeVisual.isDragging && currentSwipeIndex !== -1;
+  const isSettlingCurrent = swipeVisual.settling && !isExitingCurrent;
+
+  const contentMotionStyle: React.CSSProperties | undefined = isExitingCurrent
+    ? {
+        transform: `translate3d(${swipeVisual.dragX}px, 0, 0)`,
+        opacity: 0,
+        transition:
+          "transform 120ms cubic-bezier(0.4, 0, 1, 1), opacity 110ms ease-out",
+      }
+    : isDraggingCurrent
+      ? {
+          transform: `translate3d(${swipeVisual.dragX}px, 0, 0)`,
+          opacity: Math.max(0.7, 1 - Math.abs(swipeVisual.dragX) / 360),
+          transition: "none",
+        }
+      : isSettlingCurrent
+        ? {
+            transform: "translate3d(0, 0, 0)",
+            opacity: 1,
+            transition:
+              "transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease",
+          }
+        : undefined;
+
+  const entryAnimationClass =
+    entryAnimation?.forPath === pathname
+      ? entryAnimation.direction === "from-right"
+        ? "animate-tab-from-right"
+        : "animate-tab-from-left"
+      : "";
 
   const visibleNavItems = isOwner
     ? NAV_ITEMS
@@ -485,7 +615,23 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           ) : (
-            children
+            <div
+              key={pathname}
+              style={contentMotionStyle}
+              className={entryAnimationClass}
+              onTransitionEnd={() => {
+                if (isSettlingCurrent) {
+                  setSwipeVisual({
+                    dragX: 0,
+                    isDragging: false,
+                    settling: false,
+                    exitingPathname: null,
+                  });
+                }
+              }}
+            >
+              {children}
+            </div>
           )}
         </main>
       </div>
@@ -500,6 +646,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => prepareTabEntry(item.href)}
                 className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium ${
                   active ? "text-gold-400" : "text-zinc-400"
                 }`}
