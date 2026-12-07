@@ -92,11 +92,15 @@ const NAV_ITEMS: AdminNavItem[] = [
   },
 ];
 
-const SWIPE_TABS = [
-  { href: "/admin", label: "Hoje" },
-  { href: "/admin/agendamentos", label: "Lista" },
-  { href: "/admin/historico", label: "Histórico" },
-  { href: "/admin/calendario", label: "Calendário" },
+type SwipeTarget =
+  | { kind: "route"; href: string; label: string }
+  | { kind: "sheet"; label: string };
+
+const SWIPE_TARGETS: SwipeTarget[] = [
+  { kind: "route", href: "/admin", label: "Hoje" },
+  { kind: "route", href: "/admin/agendamentos", label: "Lista" },
+  { kind: "route", href: "/admin/historico", label: "Histórico" },
+  { kind: "sheet", label: "Gerenciar" },
 ];
 
 const SWIPE_THRESHOLD = 70;
@@ -158,14 +162,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     deltaX: number;
     deltaY: number;
   }>({ startX: 0, startY: 0, active: false, deltaX: 0, deltaY: 0 });
+  const sheetSwipeRef = useRef<{ startX: number; startY: number }>({
+    startX: 0,
+    startY: 0,
+  });
   const navTimerRef = useRef<number | null>(null);
 
-  const currentSwipeIndex = SWIPE_TABS.findIndex((t) => t.href === pathname);
+  const currentSwipeIndex = SWIPE_TARGETS.findIndex(
+    (t) => t.kind === "route" && t.href === pathname
+  );
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    for (const tab of SWIPE_TABS) {
-      router.prefetch(tab.href);
+    for (const tab of SWIPE_TARGETS) {
+      if (tab.kind === "route") {
+        router.prefetch(tab.href);
+      }
     }
   }, [isAuthenticated, router]);
 
@@ -178,7 +190,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   function prepareTabEntry(targetHref: string) {
-    const targetIdx = SWIPE_TABS.findIndex((t) => t.href === targetHref);
+    const targetIdx = SWIPE_TARGETS.findIndex(
+      (t) => t.kind === "route" && t.href === targetHref
+    );
     if (
       currentSwipeIndex !== -1 &&
       targetIdx !== -1 &&
@@ -191,8 +205,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  function resolveSwipeTarget(deltaX: number): SwipeTarget | undefined {
+    const advancing = deltaX < 0;
+    if (currentSwipeIndex === -1) {
+      // Em subpáginas do menu Gerenciar, arrastar para a direita reabre o menu
+      return !advancing ? SWIPE_TARGETS[SWIPE_TARGETS.length - 1] : undefined;
+    }
+    const nextIndex = advancing
+      ? currentSwipeIndex + 1
+      : currentSwipeIndex - 1;
+    return SWIPE_TARGETS[nextIndex];
+  }
+
   function handleSwipeTouchStart(e: React.TouchEvent) {
-    if (moreOpen || currentSwipeIndex === -1 || shouldIgnoreSwipe(e.target)) {
+    if (moreOpen || shouldIgnoreSwipe(e.target)) {
       swipeRef.current.active = false;
       return;
     }
@@ -231,13 +257,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     if (Math.abs(deltaX) > 12 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
       // Deslizar o dedo para a esquerda avança para a próxima aba; para a direita volta
       const advancing = deltaX < 0;
-      const nextIndex = advancing
-        ? currentSwipeIndex + 1
-        : currentSwipeIndex - 1;
-      const targetTab = SWIPE_TABS[nextIndex];
+      const targetTab = resolveSwipeTarget(deltaX);
 
       const clampedDrag = targetTab
-        ? Math.max(-140, Math.min(140, Math.round(deltaX * 0.72)))
+        ? targetTab.kind === "sheet"
+          ? Math.max(-56, Math.min(56, Math.round(deltaX * 0.35)))
+          : Math.max(-140, Math.min(140, Math.round(deltaX * 0.72)))
         : Math.max(-28, Math.min(28, Math.round(deltaX * 0.18)));
 
       setSwipeVisual({
@@ -283,11 +308,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       Math.abs(deltaX) > Math.abs(deltaY) * 1.5
     ) {
       const advancing = deltaX < 0;
-      const nextIndex = advancing
-        ? currentSwipeIndex + 1
-        : currentSwipeIndex - 1;
-      const targetTab = SWIPE_TABS[nextIndex];
-      if (targetTab) {
+      const targetTab = resolveSwipeTarget(deltaX);
+      if (targetTab?.kind === "sheet") {
+        setSwipeVisual({
+          dragX: 0,
+          isDragging: false,
+          settling: true,
+          exitingPathname: null,
+        });
+        setMoreOpen(true);
+        return;
+      }
+
+      if (targetTab?.kind === "route") {
         setEntryAnimation({
           forPath: targetTab.href,
           direction: advancing ? "from-right" : "from-left",
@@ -325,7 +358,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   const isExitingCurrent = swipeVisual.exitingPathname === pathname;
-  const isDraggingCurrent = swipeVisual.isDragging && currentSwipeIndex !== -1;
+  const isDraggingCurrent = swipeVisual.isDragging;
   const isSettlingCurrent = swipeVisual.settling && !isExitingCurrent;
 
   const contentMotionStyle: React.CSSProperties | undefined = isExitingCurrent
@@ -678,7 +711,24 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMoreOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full rounded-t-2xl border-t border-border-subtle bg-surface p-5 pb-7 shadow-2xl">
+          <div
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              if (t) {
+                sheetSwipeRef.current = { startX: t.clientX, startY: t.clientY };
+              }
+            }}
+            onTouchEnd={(e) => {
+              const t = e.changedTouches[0];
+              if (!t) return;
+              const dx = t.clientX - sheetSwipeRef.current.startX;
+              const dy = t.clientY - sheetSwipeRef.current.startY;
+              if (dx >= 60 || dy >= 60) {
+                setMoreOpen(false);
+              }
+            }}
+            className="animate-sheet-up relative z-10 w-full rounded-t-2xl border-t border-border-subtle bg-surface p-5 pb-7 shadow-2xl"
+          >
             <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
               <span className="text-sm font-semibold uppercase tracking-wider text-gold-400">
                 Gerenciamento
