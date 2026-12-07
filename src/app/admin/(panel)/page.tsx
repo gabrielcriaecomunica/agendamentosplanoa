@@ -1,14 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Ban,
   CalendarDays,
   CalendarPlus,
   CheckCheck,
-  ChevronDown,
-  ChevronUp,
   Clock,
   History,
   Phone,
@@ -22,7 +19,6 @@ import {
   formatCurrencyBRL,
   formatDateLongBR,
   formatDateShortBR,
-  formatWeekdayShort,
 } from "@/lib/formatters";
 import type { Appointment } from "@/types/database";
 
@@ -41,42 +37,9 @@ export default function AdminDashboardPage() {
     .filter((a) => a.date === todayISO)
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
 
-  const [openDays, setOpenDays] = useState<Record<string, boolean>>({});
-
-  const upcomingAppointments = useMemo(
-    () =>
-      appointments
-        .filter((a) => a.date > todayISO && a.status !== "cancelled")
-        .sort((a, b) => {
-          const dateCmp = a.date.localeCompare(b.date);
-          if (dateCmp !== 0) return dateCmp;
-          return a.startTime.localeCompare(b.startTime);
-        }),
-    [appointments, todayISO]
-  );
-
-  const upcomingByDay = useMemo(() => {
-    const grouped = new Map<string, Appointment[]>();
-    for (const appt of upcomingAppointments) {
-      const list = grouped.get(appt.date);
-      if (list) {
-        list.push(appt);
-      } else {
-        grouped.set(appt.date, [appt]);
-      }
-    }
-    return Array.from(grouped.entries()).map(([date, items]) => ({
-      date,
-      items,
-    }));
-  }, [upcomingAppointments]);
-
-  function toggleUpcomingDay(date: string) {
-    setOpenDays((prev) => ({
-      ...prev,
-      [date]: !prev[date],
-    }));
-  }
+  const upcomingCount = appointments.filter(
+    (a) => a.date > todayISO && a.status !== "cancelled"
+  ).length;
 
   const activeToday = todayAppointments.filter((a) => a.status !== "cancelled");
   const completedCount = todayAppointments.filter(
@@ -235,9 +198,12 @@ export default function AdminDashboardPage() {
           <p className="mt-1 text-2xl font-bold text-foreground">
             {activeToday.length}
           </p>
-          <p className="mt-0.5 text-[11px] text-zinc-500">
-            {upcomingAppointments.length} próximos
-          </p>
+          <Link
+            href="/admin/agendamentos"
+            className="mt-0.5 inline-block text-[11px] text-zinc-500 hover:text-gold-400"
+          >
+            {upcomingCount} próximos
+          </Link>
         </div>
 
         <div className="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-4">
@@ -287,99 +253,6 @@ export default function AdminDashboardPage() {
         ) : (
           <div className="space-y-2.5">
             {todayAppointments.map((appt) => renderAppointmentCard(appt, false))}
-          </div>
-        )}
-      </section>
-
-      {/* Próximos agendamentos (dias futuros) */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-300">
-            Próximos agendamentos
-          </h2>
-          <Link
-            href="/admin/agendamentos"
-            className="text-xs font-medium text-gold-400 hover:underline"
-          >
-            {upcomingAppointments.length} agendado(s)
-          </Link>
-        </div>
-
-        {upcomingAppointments.length === 0 ? (
-          <div className="rounded-2xl border border-border-subtle bg-surface p-6 text-center">
-            <p className="text-sm text-zinc-400">
-              Nenhum agendamento futuro em aberto.
-            </p>
-            {appointments.length > 0 && (
-              <Link
-                href="/admin/agendamentos"
-                className="mt-2 inline-block text-xs font-semibold text-gold-400 hover:underline"
-              >
-                Ver histórico completo ({appointments.length})
-              </Link>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            {upcomingByDay.map((day) => {
-              const isOpen = Boolean(openDays[day.date]);
-              return (
-                <div
-                  key={day.date}
-                  className="overflow-hidden rounded-2xl border border-border-subtle bg-surface"
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleUpcomingDay(day.date)}
-                    aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-white/[0.03] cursor-pointer sm:p-4"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-11 w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-gold-500/35 bg-background px-1">
-                        <span className="text-[10px] font-medium uppercase text-zinc-400">
-                          {formatWeekdayShort(day.date)}
-                        </span>
-                        <span className="text-xs font-bold text-gold-400">
-                          {formatDateShortBR(day.date)}
-                        </span>
-                      </div>
-
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-foreground sm:text-base">
-                          {formatDateLongBR(day.date)}
-                        </p>
-                        <p className="text-xs text-zinc-400">
-                          {day.items.length}{" "}
-                          {day.items.length === 1
-                            ? "agendamento"
-                            : "agendamentos"}{" "}
-                          · a partir das {day.items[0]?.startTime}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-gold-400">
-                      <span className="hidden sm:inline">
-                        {isOpen ? "Recolher" : "Ver horários"}
-                      </span>
-                      {isOpen ? (
-                        <ChevronUp className="h-5 w-5" />
-                      ) : (
-                        <ChevronDown className="h-5 w-5" />
-                      )}
-                    </div>
-                  </button>
-
-                  {isOpen && (
-                    <div className="space-y-2.5 border-t border-border-subtle bg-background/40 p-3 sm:p-4">
-                      {day.items.map((appt) =>
-                        renderAppointmentCard(appt, false)
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
           </div>
         )}
       </section>
