@@ -37,14 +37,31 @@ html {
   background-color: #09090b;
   color: #f5f2eb;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
   overscroll-behavior-y: contain;
+  touch-action: pan-x pan-y;
 }
 
 body {
   background-color: #09090b;
   color: #f5f2eb;
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-x pan-y;
+}
+
+/* Impede zoom automático do iOS ao tocar em campos de texto ou seletores */
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Utilitário discreto para barra de rolagem horizontal em seletores mobile */
