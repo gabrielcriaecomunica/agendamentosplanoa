@@ -40,7 +40,7 @@ export function buildClientReminderWhatsAppUrl(params: {
     `📅 *Quando:* ${whenLine}`,
     ...(params.address.trim() ? [`📍 *Endereço:* ${params.address.trim()}`] : []),
     ``,
-    `Sua cadeira já está garantida. Se surgir qualquer imprevisto, é só avisar por aqui. Te esperamos! 👊`,
+    `Te esperamos! 👊`,
   ];
 
   const message = lines.join("\n");
