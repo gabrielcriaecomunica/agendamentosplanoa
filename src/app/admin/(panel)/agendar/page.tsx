@@ -190,11 +190,8 @@ function AdminBookAppointmentForm() {
       return;
     }
 
-    const cleanPhone = clientPhone.trim();
-    if (cleanPhone && !isValidBrazilPhone(cleanPhone)) {
-      setError(
-        "Informe um telefone/WhatsApp válido com DDD ou deixe o campo em branco."
-      );
+    if (!isValidBrazilPhone(clientPhone)) {
+      setError("Informe um telefone/WhatsApp válido com DDD.");
       return;
     }
 
@@ -208,7 +205,7 @@ function AdminBookAppointmentForm() {
       date: selectedDate,
       startTime: selectedSlotTime,
       clientName: clientName.trim(),
-      clientPhone: cleanPhone || "Sem contato",
+      clientPhone: clientPhone.trim(),
       skipPushNotify: true,
     });
 
@@ -341,7 +338,7 @@ function AdminBookAppointmentForm() {
                   htmlFor="admin-client-phone"
                   className="mb-1.5 block text-xs font-medium text-zinc-300"
                 >
-                  WhatsApp / Telefone (opcional)
+                  WhatsApp / Telefone (com DDD)
                 </label>
                 <div className="relative">
                   <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
@@ -349,11 +346,12 @@ function AdminBookAppointmentForm() {
                     id="admin-client-phone"
                     type="tel"
                     inputMode="tel"
+                    required
                     value={clientPhone}
                     onChange={(e) =>
                       setClientPhone(formatPhoneMask(e.target.value))
                     }
-                    placeholder="(47) 99999-9999 ou deixe sem"
+                    placeholder="(47) 99999-9999"
                     className="min-h-[46px] w-full rounded-xl border border-border-subtle bg-background pl-10 pr-3.5 text-sm text-foreground placeholder:text-zinc-500 focus:border-gold-500 focus:outline-none"
                   />
                 </div>

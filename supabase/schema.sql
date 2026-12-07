@@ -207,21 +207,11 @@ create policy "Admin read appointments" on public.appointments
 -- Clientes públicos podem criar agendamentos sem login (com validação mínima de integridade)
 drop policy if exists "Public insert appointments" on public.appointments;
 create policy "Public insert appointments" on public.appointments
-  for insert to anon
+  for insert to anon, authenticated
   with check (
     status in ('pending', 'confirmed')
     and char_length(trim(client_name)) >= 2
     and char_length(regexp_replace(client_phone, '\D', '', 'g')) >= 10
-  );
-
--- Administrador autenticado pode criar agendamentos manualmente (inclusive sem telefone)
-drop policy if exists "Admin insert appointments" on public.appointments;
-create policy "Admin insert appointments" on public.appointments
-  for insert to authenticated
-  with check (
-    public.is_admin()
-    and status in ('pending', 'confirmed', 'completed')
-    and char_length(trim(client_name)) >= 2
   );
 
 -- Operações administrativas protegidas exclusivamente por public.is_admin() (auth.uid())

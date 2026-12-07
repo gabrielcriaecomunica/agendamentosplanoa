@@ -1,28 +1,8 @@
 -- ============================================================================
--- Importação de agendamentos de dezembro/2026 + permissão para marcar sem telefone
--- Cole este SQL no SQL Editor do Supabase (Run) para aplicar tudo de uma vez.
+-- Importação pontual dos 39 agendamentos de dezembro/2026 (sem contato)
+-- Cole este SQL no SQL Editor do Supabase e clique em Run.
 -- ============================================================================
 
--- 1) Permite que o barbeiro autenticado marque horários mesmo sem telefone do cliente
-drop policy if exists "Public insert appointments" on public.appointments;
-create policy "Public insert appointments" on public.appointments
-  for insert to anon
-  with check (
-    status in ('pending', 'confirmed')
-    and char_length(trim(client_name)) >= 2
-    and char_length(regexp_replace(client_phone, '\D', '', 'g')) >= 10
-  );
-
-drop policy if exists "Admin insert appointments" on public.appointments;
-create policy "Admin insert appointments" on public.appointments
-  for insert to authenticated
-  with check (
-    public.is_admin()
-    and status in ('pending', 'confirmed', 'completed')
-    and char_length(trim(client_name)) >= 2
-  );
-
--- 2) Insere os 39 agendamentos das imagens (dezembro de 2026)
 insert into public.appointments (
   id,
   code,
