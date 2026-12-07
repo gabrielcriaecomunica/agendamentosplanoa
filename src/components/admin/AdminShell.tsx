@@ -139,6 +139,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     signOutAdmin,
   } = useBarbershop();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [sheetMotion, setSheetMotion] = useState<{
+    x: number;
+    y: number;
+    dragging: boolean;
+  }>({ x: 0, y: 0, dragging: false });
   const [swipeHint, setSwipeHint] = useState<{
     label: string;
     direction: "right" | "left";
@@ -705,28 +710,78 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       {/* Sheet "Gerenciar" no Mobile */}
       {moreOpen && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/75 backdrop-blur-xs lg:hidden">
+        <div
+          onTouchStart={(e) => {
+            const t = e.touches[0];
+            if (t) {
+              sheetSwipeRef.current = { startX: t.clientX, startY: t.clientY };
+            }
+          }}
+          onTouchMove={(e) => {
+            const t = e.touches[0];
+            if (!t) return;
+            const dx = t.clientX - sheetSwipeRef.current.startX;
+            const dy = t.clientY - sheetSwipeRef.current.startY;
+            if (dx > 10 && dx > Math.abs(dy)) {
+              setSheetMotion({
+                x: Math.min(220, Math.round(dx * 0.78)),
+                y: 0,
+                dragging: true,
+              });
+            } else if (dy > 10 && dy > Math.abs(dx)) {
+              setSheetMotion({
+                x: 0,
+                y: Math.min(220, Math.round(dy * 0.78)),
+                dragging: true,
+              });
+            }
+          }}
+          onTouchEnd={(e) => {
+            const t = e.changedTouches[0];
+            setSheetMotion({ x: 0, y: 0, dragging: false });
+            if (!t) return;
+            const dx = t.clientX - sheetSwipeRef.current.startX;
+            const dy = t.clientY - sheetSwipeRef.current.startY;
+            if (dx >= 56 && Math.abs(dx) >= Math.abs(dy)) {
+              setMoreOpen(false);
+              if (pathname !== "/admin/historico") {
+                setEntryAnimation({
+                  forPath: "/admin/historico",
+                  direction: "from-left",
+                });
+                router.push("/admin/historico");
+              }
+              return;
+            }
+            if (dy >= 56 && dy > Math.abs(dx)) {
+              setMoreOpen(false);
+            }
+          }}
+          onTouchCancel={() =>
+            setSheetMotion({ x: 0, y: 0, dragging: false })
+          }
+          className="fixed inset-0 z-50 flex items-end bg-black/75 backdrop-blur-xs lg:hidden"
+        >
           <div
             className="absolute inset-0"
             onClick={() => setMoreOpen(false)}
             aria-hidden="true"
           />
           <div
-            onTouchStart={(e) => {
-              const t = e.touches[0];
-              if (t) {
-                sheetSwipeRef.current = { startX: t.clientX, startY: t.clientY };
-              }
-            }}
-            onTouchEnd={(e) => {
-              const t = e.changedTouches[0];
-              if (!t) return;
-              const dx = t.clientX - sheetSwipeRef.current.startX;
-              const dy = t.clientY - sheetSwipeRef.current.startY;
-              if (dx >= 60 || dy >= 60) {
-                setMoreOpen(false);
-              }
-            }}
+            style={
+              sheetMotion.dragging || sheetMotion.x > 0 || sheetMotion.y > 0
+                ? {
+                    transform: `translate3d(${sheetMotion.x}px, ${sheetMotion.y}px, 0)`,
+                    opacity: Math.max(
+                      0.35,
+                      1 - Math.max(sheetMotion.x, sheetMotion.y) / 280
+                    ),
+                    transition: sheetMotion.dragging
+                      ? "none"
+                      : "transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
+                  }
+                : undefined
+            }
             className="animate-sheet-up relative z-10 w-full rounded-t-2xl border-t border-border-subtle bg-surface p-5 pb-7 shadow-2xl"
           >
             <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
