@@ -12,6 +12,7 @@ import {
   parseISODateLocal,
   toISODateLocal,
 } from "@/lib/formatters";
+import { decodeSpecialOpenMeta, isSpecialOpenSlot } from "@/lib/slots";
 
 const WEEK_HEADERS = ["D", "S", "T", "Q", "Q", "S", "S"];
 
@@ -131,7 +132,12 @@ export default function AdminCalendarPage() {
             const count = appointments.filter(
               (a) => a.date === cell.iso && a.status !== "cancelled"
             ).length;
-            const hasBlock = blockedSlots.some((b) => b.date === cell.iso);
+            const hasBlock = blockedSlots.some(
+              (b) => b.date === cell.iso && !isSpecialOpenSlot(b)
+            );
+            const hasSpecialOpen = blockedSlots.some(
+              (b) => b.date === cell.iso && isSpecialOpenSlot(b)
+            );
             const isSelected = selectedDate === cell.iso;
             const isToday = todayISO === cell.iso;
 
@@ -157,6 +163,13 @@ export default function AdminCalendarPage() {
                       }`}
                     />
                   )}
+                  {hasSpecialOpen && (
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isSelected ? "bg-emerald-950" : "bg-emerald-400"
+                      }`}
+                    />
+                  )}
                   {hasBlock && (
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
@@ -170,10 +183,14 @@ export default function AdminCalendarPage() {
           })}
         </div>
 
-        <div className="mt-4 flex items-center gap-4 border-t border-border-subtle pt-3 text-[11px] text-zinc-400">
+        <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-border-subtle pt-3 text-[11px] text-zinc-400">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-gold-400" />
             Com agendamentos
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            Dia liberado
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-crimson-700" />
@@ -206,6 +223,19 @@ export default function AdminCalendarPage() {
                   ? "Toda a barbearia"
                   : barbers.find((b) => b.id === blk.barberId)?.name ??
                     "Barbeiro";
+              if (isSpecialOpenSlot(blk)) {
+                const meta = decodeSpecialOpenMeta(blk.reason);
+                return (
+                  <div
+                    key={blk.id}
+                    className="rounded-xl border border-emerald-500/45 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200"
+                  >
+                    <span className="font-semibold">Abertura especial:</span>{" "}
+                    {blk.startTime ?? "09:00"} às {blk.endTime ?? "19:00"} ·{" "}
+                    {barber} ({meta.note})
+                  </div>
+                );
+              }
               return (
                 <div
                   key={blk.id}

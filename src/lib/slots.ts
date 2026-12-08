@@ -31,6 +31,55 @@ function intervalsOverlap(
   return startA < endB && endA > startB;
 }
 
+export const SPECIAL_OPEN_REASON_PREFIX = "__OPEN_DAY__:";
+
+export function isSpecialOpenSlot(block: BlockedSlot): boolean {
+  return block.reason.startsWith(SPECIAL_OPEN_REASON_PREFIX);
+}
+
+export function encodeSpecialOpenMeta(params: {
+  breakStart?: string;
+  breakEnd?: string;
+  note?: string;
+}): string {
+  const bStart = (params.breakStart ?? "").trim();
+  const bEnd = (params.breakEnd ?? "").trim();
+  const note = (params.note ?? "").trim() || "Atendimento especial";
+  return `${SPECIAL_OPEN_REASON_PREFIX}${bStart}|${bEnd}|${note}`;
+}
+
+export function decodeSpecialOpenMeta(reason: string): {
+  breakStart?: string;
+  breakEnd?: string;
+  note: string;
+} {
+  if (!reason.startsWith(SPECIAL_OPEN_REASON_PREFIX)) {
+    return { note: reason };
+  }
+  const raw = reason.slice(SPECIAL_OPEN_REASON_PREFIX.length);
+  const parts = raw.split("|");
+  if (parts.length >= 3) {
+    const [bStart, bEnd, ...rest] = parts;
+    return {
+      breakStart: bStart || undefined,
+      breakEnd: bEnd || undefined,
+      note: rest.join("|").trim() || "Atendimento especial",
+    };
+  }
+  return { note: raw.trim() || "Atendimento especial" };
+}
+
+export function isDateOpenForBooking(
+  date: string,
+  businessHours: BusinessHour[],
+  blockedSlots: BlockedSlot[]
+): boolean {
+  const dayOfWeek = parseISODateLocal(date).getDay();
+  const regular = businessHours.find((h) => h.dayOfWeek === dayOfWeek);
+  if (regular?.isOpen) return true;
+  return blockedSlots.some((b) => b.date === date && isSpecialOpenSlot(b));
+}
+
 export function isBarberFreeForSlot(params: {
   date: string;
   startMin: number;
@@ -44,6 +93,7 @@ export function isBarberFreeForSlot(params: {
 
   // Verifica bloqueios administrativos (geral ou específico do barbeiro)
   for (const block of blockedSlots) {
+    if (isSpecialOpenSlot(block)) continue;
     if (block.date !== date) continue;
     if (block.barberId !== "all" && block.barberId !== barberId) continue;
 
@@ -97,7 +147,11 @@ export function getAvailableSlots(params: {
 
   const dayOfWeek = parseISODateLocal(date).getDay();
   const schedule = businessHours.find((h) => h.dayOfWeek === dayOfWeek);
-  if (!schedule || !schedule.isOpen) {
+  const specialOpens = blockedSlots.filter(
+    (b) => b.date === date && isSpecialOpenSlot(b)
+  );
+
+  if ((!schedule || !schedule.isOpen) && specialOpens.length === 0) {
     return [];
   }
 
@@ -109,54 +163,100 @@ export function getAvailableSlots(params: {
     return [];
   }
 
-  const openMin = timeToMinutes(schedule.openTime);
-  const closeMin = timeToMinutes(schedule.closeTime);
-  const breakStartMin = schedule.breakStart
-    ? timeToMinutes(schedule.breakStart)
-    : null;
-  const breakEndMin = schedule.breakEnd ? timeToMinutes(schedule.breakEnd) : null;
+  interface OpenWindow {
+    openTime: string;
+    closeTime: string;
+    breakStart?: string;
+    breakEnd?: string;
+    barberId: string; // "all" ou id específico
+  }
 
-  const slots: AvailableSlot[] = [];
+  const windows: OpenWindow[] = [];
+  if (schedule?.isOpen) {
+    windows.push({
+      openTime: schedule.openTime,
+      closeTime: schedule.closeTime,
+      breakStart: schedule.breakStart,
+      breakEnd: schedule.breakEnd,
+      barberId: "all",
+    });
+  }
 
-  for (
-    let startMin = openMin;
-    startMin + serviceDurationMinutes <= closeMin;
-    startMin += slotIntervalMinutes
-  ) {
-    if (nowTimeMinutes !== undefined && startMin <= nowTimeMinutes) {
-      continue;
-    }
+  for (const special of specialOpens) {
+    const meta = decodeSpecialOpenMeta(special.reason);
+    windows.push({
+      openTime: special.startTime ?? "09:00",
+      closeTime: special.endTime ?? "19:00",
+      breakStart: meta.breakStart,
+      breakEnd: meta.breakEnd,
+      barberId: special.barberId,
+    });
+  }
 
-    const endMin = startMin + serviceDurationMinutes;
+  const slotMap = new Map<string, Set<string>>();
 
-    if (
-      breakStartMin !== null &&
-      breakEndMin !== null &&
-      intervalsOverlap(startMin, endMin, breakStartMin, breakEndMin)
+  for (const win of windows) {
+    const windowBarbers =
+      win.barberId === "all"
+        ? candidateBarbers
+        : candidateBarbers.filter((b) => b.id === win.barberId);
+
+    if (windowBarbers.length === 0) continue;
+
+    const openMin = timeToMinutes(win.openTime);
+    const closeMin = timeToMinutes(win.closeTime);
+    const breakStartMin = win.breakStart
+      ? timeToMinutes(win.breakStart)
+      : null;
+    const breakEndMin = win.breakEnd ? timeToMinutes(win.breakEnd) : null;
+
+    for (
+      let startMin = openMin;
+      startMin + serviceDurationMinutes <= closeMin;
+      startMin += slotIntervalMinutes
     ) {
-      continue;
-    }
+      if (nowTimeMinutes !== undefined && startMin <= nowTimeMinutes) {
+        continue;
+      }
 
-    const freeBarbers = candidateBarbers
-      .filter((barber) =>
-        isBarberFreeForSlot({
-          date,
-          startMin,
-          endMin,
-          barberId: barber.id,
-          occupiedSlots,
-          blockedSlots,
-        })
-      )
-      .map((b) => b.id);
+      const endMin = startMin + serviceDurationMinutes;
 
-    if (freeBarbers.length > 0) {
-      slots.push({
-        time: minutesToTime(startMin),
-        availableBarberIds: freeBarbers,
-      });
+      if (
+        breakStartMin !== null &&
+        breakEndMin !== null &&
+        intervalsOverlap(startMin, endMin, breakStartMin, breakEndMin)
+      ) {
+        continue;
+      }
+
+      const freeBarbers = windowBarbers
+        .filter((barber) =>
+          isBarberFreeForSlot({
+            date,
+            startMin,
+            endMin,
+            barberId: barber.id,
+            occupiedSlots,
+            blockedSlots,
+          })
+        )
+        .map((b) => b.id);
+
+      if (freeBarbers.length > 0) {
+        const timeStr = minutesToTime(startMin);
+        const existingSet = slotMap.get(timeStr) ?? new Set<string>();
+        for (const id of freeBarbers) {
+          existingSet.add(id);
+        }
+        slotMap.set(timeStr, existingSet);
+      }
     }
   }
 
-  return slots;
+  return Array.from(slotMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([time, barberSet]) => ({
+      time,
+      availableBarberIds: Array.from(barberSet),
+    }));
 }

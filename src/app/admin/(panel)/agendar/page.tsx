@@ -23,11 +23,11 @@ import {
   formatDuration,
   formatPhoneMask,
   isValidBrazilPhone,
-  parseISODateLocal,
 } from "@/lib/formatters";
 import {
   getAvailableSlots,
   isBarberFreeForSlot,
+  isDateOpenForBooking,
   timeToMinutes,
 } from "@/lib/slots";
 import type { Appointment } from "@/types/database";
@@ -100,11 +100,10 @@ function AdminBookAppointmentForm() {
   );
   const selectedBarber = activeBarbers.find((b) => b.id === selectedBarberId);
 
-  const daySchedule = useMemo(() => {
-    if (!isIsoDateString(selectedDate)) return undefined;
-    const dayOfWeek = parseISODateLocal(selectedDate).getDay();
-    return businessHours.find((h) => h.dayOfWeek === dayOfWeek);
-  }, [businessHours, selectedDate]);
+  const isSelectedDateOpen = useMemo(() => {
+    if (!isIsoDateString(selectedDate)) return false;
+    return isDateOpenForBooking(selectedDate, businessHours, blockedSlots);
+  }, [businessHours, blockedSlots, selectedDate]);
 
   const availableSlots = useMemo(() => {
     if (!selectedService || !selectedBarber || !isIsoDateString(selectedDate)) {
@@ -539,7 +538,7 @@ function AdminBookAppointmentForm() {
                   Horários disponíveis ({formatDateLongBR(selectedDate)})
                 </p>
 
-                {!daySchedule?.isOpen ? (
+                {!isSelectedDateOpen ? (
                   <div className="rounded-xl border border-border-subtle bg-background p-4 text-xs text-zinc-400">
                     A barbearia está configurada como fechada neste dia da
                     semana. Se quiser atender mesmo assim, marque{" "}

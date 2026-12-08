@@ -5,10 +5,13 @@ import { Ban, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useBarbershop } from "@/context/BarbershopContext";
 import { formatDateLongBR } from "@/lib/formatters";
+import { isSpecialOpenSlot } from "@/lib/slots";
 
 export default function AdminBlocksPage() {
   const { todayISO, barbers, blockedSlots, addBlockedSlot, removeBlockedSlot } =
     useBarbershop();
+
+  const regularBlocks = blockedSlots.filter((blk) => !isSpecialOpenSlot(blk));
 
   const [customDate, setCustomDate] = useState<string | null>(null);
   const date = customDate ?? todayISO;
@@ -142,13 +145,13 @@ export default function AdminBlocksPage() {
           Bloqueios cadastrados
         </h2>
 
-        {blockedSlots.length === 0 ? (
+        {regularBlocks.length === 0 ? (
           <div className="rounded-2xl border border-border-subtle bg-surface p-6 text-center text-sm text-zinc-400">
             Nenhum horário bloqueado no momento.
           </div>
         ) : (
           <div className="space-y-2.5">
-            {blockedSlots.map((blk) => {
+            {regularBlocks.map((blk) => {
               const barberName =
                 blk.barberId === "all"
                   ? "Toda a barbearia"

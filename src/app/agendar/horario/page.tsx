@@ -15,7 +15,7 @@ import {
   formatWeekdayShort,
   parseISODateLocal,
 } from "@/lib/formatters";
-import { getAvailableSlots } from "@/lib/slots";
+import { getAvailableSlots, isDateOpenForBooking } from "@/lib/slots";
 
 const DAYS_TO_SHOW = 31;
 
@@ -41,16 +41,15 @@ export default function SelectSchedulePage() {
     return Array.from({ length: DAYS_TO_SHOW }, (_, idx) => {
       const iso = addDaysISO(todayISO, idx);
       const d = parseISODateLocal(iso);
-      const hourCfg = businessHours.find((h) => h.dayOfWeek === d.getDay());
       return {
         iso,
         dayNumber: String(d.getDate()).padStart(2, "0"),
         monthShort: formatDateShortBR(iso).slice(3),
         weekday: idx === 0 ? "Hoje" : formatWeekdayShort(iso),
-        isOpen: Boolean(hourCfg?.isOpen),
+        isOpen: isDateOpenForBooking(iso, businessHours, blockedSlots),
       };
     });
-  }, [todayISO, businessHours]);
+  }, [todayISO, businessHours, blockedSlots]);
 
   const [userSelectedDate, setUserSelectedDate] = useState<string | null>(null);
 
