@@ -11,12 +11,13 @@ import { useBooking } from "@/context/BookingContext";
 import {
   addDaysISO,
   formatDateLongBR,
+  formatDateShortBR,
   formatWeekdayShort,
   parseISODateLocal,
 } from "@/lib/formatters";
 import { getAvailableSlots } from "@/lib/slots";
 
-const DAYS_TO_SHOW = 14;
+const DAYS_TO_SHOW = 31;
 
 export default function SelectSchedulePage() {
   const router = useRouter();
@@ -44,6 +45,7 @@ export default function SelectSchedulePage() {
       return {
         iso,
         dayNumber: String(d.getDate()).padStart(2, "0"),
+        monthShort: formatDateShortBR(iso).slice(3),
         weekday: idx === 0 ? "Hoje" : formatWeekdayShort(iso),
         isOpen: Boolean(hourCfg?.isOpen),
       };
@@ -160,14 +162,18 @@ export default function SelectSchedulePage() {
                   >
                     {day.weekday}
                   </span>
-                  <span className="mt-0.5 text-lg font-bold">
+                  <span className="mt-0.5 text-lg font-bold leading-tight">
                     {day.dayNumber}
                   </span>
-                  {!day.isOpen && (
-                    <span className="mt-0.5 text-[10px] text-zinc-500">
-                      Fechado
-                    </span>
-                  )}
+                  <span
+                    className={`mt-0.5 text-[10px] uppercase ${
+                      isSelected
+                        ? "text-background/75"
+                        : "text-zinc-500"
+                    }`}
+                  >
+                    {day.isOpen ? day.monthShort : "Fechado"}
+                  </span>
                 </button>
               );
             })}
