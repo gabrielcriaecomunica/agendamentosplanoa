@@ -101,6 +101,9 @@ export default function AdminAppointmentsListPage() {
 
     return Array.from(grouped.entries())
       .sort(([a], [b]) => {
+        if (statusFilter !== "all") {
+          return b.localeCompare(a);
+        }
         const aIsUpcoming = a >= currentMonthKey;
         const bIsUpcoming = b >= currentMonthKey;
         if (aIsUpcoming !== bIsUpcoming) {
@@ -118,12 +121,13 @@ export default function AdminAppointmentsListPage() {
             : monthKey;
         return { monthKey, label, items };
       });
-  }, [filtered, todayISO]);
+  }, [filtered, todayISO, statusFilter]);
 
   function toggleMonth(monthKey: string) {
+    const stateKey = `${statusFilter}:${monthKey}`;
     setOpenMonths((prev) => ({
       ...prev,
-      [monthKey]: !prev[monthKey],
+      [stateKey]: !prev[stateKey],
     }));
   }
 
@@ -333,20 +337,34 @@ export default function AdminAppointmentsListPage() {
         })}
       </div>
 
-      {/* Lista */}
+      {/* Lista agrupada em cards por mês */}
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-border-subtle bg-surface p-8 text-center text-sm text-zinc-400">
           Nenhum agendamento encontrado com esses filtros.
         </div>
-      ) : statusFilter === "all" ? (
+      ) : (
         <div className="space-y-3">
           {monthGroups.map((group) => {
+            const stateKey = `${statusFilter}:${group.monthKey}`;
             const isOpen =
-              query.trim().length > 0 || Boolean(openMonths[group.monthKey]);
+              query.trim().length > 0 || Boolean(openMonths[stateKey]);
+
+            const countNoun =
+              statusFilter === "completed"
+                ? group.items.length === 1
+                  ? "concluído"
+                  : "concluídos"
+                : statusFilter === "cancelled"
+                  ? group.items.length === 1
+                    ? "cancelado"
+                    : "cancelados"
+                  : group.items.length === 1
+                    ? "agendamento"
+                    : "agendamentos";
 
             return (
               <section
-                key={group.monthKey}
+                key={stateKey}
                 className="overflow-hidden rounded-2xl border border-border-subtle bg-surface"
               >
                 <button
@@ -364,10 +382,7 @@ export default function AdminAppointmentsListPage() {
                         {group.label}
                       </h2>
                       <p className="text-xs text-zinc-400">
-                        {group.items.length}{" "}
-                        {group.items.length === 1
-                          ? "agendamento"
-                          : "agendamentos"}
+                        {group.items.length} {countNoun}
                       </p>
                     </div>
                   </div>
@@ -392,10 +407,6 @@ export default function AdminAppointmentsListPage() {
               </section>
             );
           })}
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {filtered.map(renderAppointmentCard)}
         </div>
       )}
     </div>
