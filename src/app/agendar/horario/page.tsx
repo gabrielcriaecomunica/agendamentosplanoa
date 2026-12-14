@@ -41,15 +41,43 @@ export default function SelectSchedulePage() {
     return Array.from({ length: DAYS_TO_SHOW }, (_, idx) => {
       const iso = addDaysISO(todayISO, idx);
       const d = parseISODateLocal(iso);
+      const dateOpenBySchedule = isDateOpenForBooking(
+        iso,
+        businessHours,
+        blockedSlots
+      );
+      const isOpen =
+        dateOpenBySchedule &&
+        (!selectedService ||
+          getAvailableSlots({
+            date: iso,
+            serviceDurationMinutes: selectedService.durationMinutes,
+            selectedBarberId: draft.anyBarber ? null : draft.barberId,
+            barbers,
+            businessHours,
+            occupiedSlots: [],
+            blockedSlots,
+            slotIntervalMinutes: profile.slotIntervalMinutes,
+          }).length > 0);
+
       return {
         iso,
         dayNumber: String(d.getDate()).padStart(2, "0"),
         monthShort: formatDateShortBR(iso).slice(3),
         weekday: idx === 0 ? "Hoje" : formatWeekdayShort(iso),
-        isOpen: isDateOpenForBooking(iso, businessHours, blockedSlots),
+        isOpen,
       };
     });
-  }, [todayISO, businessHours, blockedSlots]);
+  }, [
+    todayISO,
+    selectedService,
+    draft.anyBarber,
+    draft.barberId,
+    barbers,
+    businessHours,
+    blockedSlots,
+    profile.slotIntervalMinutes,
+  ]);
 
   const [userSelectedDate, setUserSelectedDate] = useState<string | null>(null);
 
