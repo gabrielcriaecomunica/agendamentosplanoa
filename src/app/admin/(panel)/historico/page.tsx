@@ -8,8 +8,6 @@ import {
   CircleDollarSign,
   History,
   Search,
-  Trash2,
-  X,
 } from "lucide-react";
 import { useBarbershop } from "@/context/BarbershopContext";
 import {
@@ -44,13 +42,11 @@ function formatMonthLabel(monthKey: string): string {
 }
 
 export default function AdminCompletedHistoryPage() {
-  const { appointments, services, barbers, isOwner, deleteAppointment } =
-    useBarbershop();
+  const { appointments, services, barbers, isOwner } = useBarbershop();
 
   const [query, setQuery] = useState("");
   const [barberFilter, setBarberFilter] = useState<string>("all");
   const [openMonths, setOpenMonths] = useState<Record<string, boolean>>({});
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const monthGroups = useMemo<MonthGroup[]>(() => {
     const q = query.trim().toLowerCase();
@@ -259,7 +255,7 @@ export default function AdminCompletedHistoryPage() {
                           <div className="flex gap-4 text-right">
                             <div>
                               <p className="text-[11px] text-zinc-400">
-                                Concluídos
+                                Atendidos
                               </p>
                               <p className="text-sm font-bold text-foreground">
                                 {group.items.length}
@@ -297,92 +293,52 @@ export default function AdminCompletedHistoryPage() {
                           )}
                       </div>
                     ) : (
-                      <div className="rounded-xl border border-border-subtle bg-surface px-3.5 py-2.5 text-xs text-zinc-300">
-                        Total de atendimentos concluídos em {group.label}:{" "}
-                        <strong className="text-foreground">
-                          {group.items.length}
-                        </strong>
-                      </div>
-                    )}
+                      <>
+                        <div className="rounded-xl border border-border-subtle bg-surface px-3.5 py-2.5 text-xs text-zinc-300">
+                          Total de atendimentos concluídos em {group.label}:{" "}
+                          <strong className="text-foreground">
+                            {group.items.length}
+                          </strong>
+                        </div>
 
-                    <div className="space-y-2">
-                      {group.items.map((appt) => {
-                        const service = services.find(
-                          (s) => s.id === appt.serviceId
-                        );
-                        const barber = barbers.find(
-                          (b) => b.id === appt.assignedBarberId
-                        );
+                        <div className="space-y-2">
+                          {group.items.map((appt) => {
+                            const service = services.find(
+                              (s) => s.id === appt.serviceId
+                            );
+                            const barber = barbers.find(
+                              (b) => b.id === appt.assignedBarberId
+                            );
 
-                        return (
-                          <div
-                            key={appt.id}
-                            className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface px-3.5 py-3"
-                          >
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-bold text-gold-400">
-                                  {formatDateShortBR(appt.date)} ·{" "}
-                                  {appt.startTime}
-                                </span>
-                                <span className="text-[11px] text-zinc-500">
-                                  {appt.code}
-                                </span>
-                              </div>
-                              <p className="mt-0.5 truncate text-sm font-semibold text-foreground">
-                                {appt.clientName}
-                              </p>
-                              <p className="truncate text-xs text-zinc-400">
-                                {service?.name ?? "Atendimento"} ·{" "}
-                                {barber?.name ?? "Barbeiro"}
-                              </p>
-                            </div>
-
-                            {isOwner && (
-                              <div className="flex shrink-0 items-center gap-2">
-                                {service && (
-                                  <span className="text-sm font-bold text-gold-400">
-                                    {formatCurrencyBRL(service.priceCents)}
-                                  </span>
-                                )}
-                                {confirmDeleteId === appt.id ? (
-                                  <div className="flex items-center gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        deleteAppointment(appt.id);
-                                        setConfirmDeleteId(null);
-                                      }}
-                                      className="inline-flex h-8 items-center rounded-lg bg-crimson-700 px-2.5 text-[11px] font-semibold text-white cursor-pointer"
-                                    >
-                                      Confirmar
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmDeleteId(null)}
-                                      aria-label="Cancelar exclusão"
-                                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-background text-zinc-400 hover:text-white cursor-pointer"
-                                    >
-                                      <X className="h-3.5 w-3.5" />
-                                    </button>
+                            return (
+                              <div
+                                key={appt.id}
+                                className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface px-3.5 py-3"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-bold text-gold-400">
+                                      {formatDateShortBR(appt.date)} ·{" "}
+                                      {appt.startTime}
+                                    </span>
+                                    <span className="text-[11px] text-zinc-500">
+                                      {appt.code}
+                                    </span>
                                   </div>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteId(appt.id)}
-                                    aria-label={`Excluir atendimento de ${appt.clientName}`}
-                                    title="Excluir atendimento concluído"
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-background text-zinc-400 hover:border-crimson-700/60 hover:text-red-300 cursor-pointer"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
+                                  <p className="mt-0.5 truncate text-sm font-semibold text-foreground">
+                                    {appt.clientName}
+                                  </p>
+                                  <p className="truncate text-xs text-zinc-400">
+                                    {service?.name ?? "Atendimento"} ·{" "}
+                                    {barber?.name ?? "Barbeiro"}
+                                  </p>
+                                </div>
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
               </section>
