@@ -179,7 +179,11 @@ export default function AdminCompletedHistoryPage() {
       {/* Cards por mês */}
       {monthGroups.length === 0 ? (
         <div className="rounded-2xl border border-border-subtle bg-surface p-8 text-center">
-          <History className="mx-auto h-7 w-7 text-zinc-500" />
+          {isOwner ? (
+            <CircleDollarSign className="mx-auto h-7 w-7 text-zinc-500" />
+          ) : (
+            <History className="mx-auto h-7 w-7 text-zinc-500" />
+          )}
           <p className="mt-2.5 text-sm font-medium text-zinc-300">
             Nenhum atendimento concluído encontrado.
           </p>

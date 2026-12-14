@@ -9,6 +9,7 @@ import {
   BellRing,
   CalendarDays,
   CalendarPlus,
+  CircleDollarSign,
   ClipboardList,
   Clock,
   ExternalLink,
@@ -406,7 +407,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     isOwner ? NAV_ITEMS : NAV_ITEMS.filter((item) => !item.ownerOnly)
   ).map((item) =>
     item.href === "/admin/historico" && isOwner
-      ? { ...item, label: "Faturamento", shortLabel: "Faturamento" }
+      ? {
+          ...item,
+          label: "Faturamento",
+          shortLabel: "Faturamento",
+          icon: CircleDollarSign,
+        }
       : item
   );
   const primaryMobileItems = visibleNavItems.slice(0, 3);
