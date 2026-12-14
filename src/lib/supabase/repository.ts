@@ -217,7 +217,7 @@ export async function fetchBarbershopFromSupabase(): Promise<
   }
 
   const today = toISODateLocal(new Date());
-  const toDate = addDaysISO(today, 30);
+  const toDate = addDaysISO(today, 75);
 
   const [servicesRes, barbersRes, hoursRes, blocksRes, settingsRes] =
     await Promise.all([

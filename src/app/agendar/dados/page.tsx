@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Phone, User } from "lucide-react";
@@ -11,13 +11,24 @@ import { useBooking } from "@/context/BookingContext";
 import {
   formatCurrencyBRL,
   formatDateLongBR,
+  formatDateShortBR,
   formatPhoneMask,
   isValidBrazilPhone,
 } from "@/lib/formatters";
+import { getRecurringOccurrences } from "@/lib/slots";
+import type { Appointment } from "@/types/database";
 
 export default function ClientDetailsPage() {
   const router = useRouter();
-  const { services, barbers, createAppointment } = useBarbershop();
+  const {
+    services,
+    barbers,
+    businessHours,
+    occupiedSlots,
+    blockedSlots,
+    profile,
+    createAppointment,
+  } = useBarbershop();
   const { draft, isDraftLoaded, setClientInfo, setConfirmedAppointment } =
     useBooking();
 
@@ -30,6 +41,36 @@ export default function ClientDetailsPage() {
   const assignedBarber = barbers.find(
     (b) => b.id === (draft.assignedBarberId ?? draft.barberId)
   );
+
+  const recurringOccurrences = useMemo(() => {
+    if (!selectedService || !draft.date || !draft.startTime) return [];
+    return getRecurringOccurrences({
+      startDate: draft.date,
+      startTime: draft.startTime,
+      recurrence: draft.recurrence,
+      serviceDurationMinutes: selectedService.durationMinutes,
+      selectedBarberId: draft.anyBarber ? null : draft.barberId,
+      preferredAssignedBarberId: draft.assignedBarberId,
+      barbers,
+      businessHours,
+      occupiedSlots,
+      blockedSlots,
+      slotIntervalMinutes: profile.slotIntervalMinutes,
+    }).filter((occ) => occ.available && occ.assignedBarberId);
+  }, [
+    selectedService,
+    draft.date,
+    draft.startTime,
+    draft.recurrence,
+    draft.anyBarber,
+    draft.barberId,
+    draft.assignedBarberId,
+    barbers,
+    businessHours,
+    occupiedSlots,
+    blockedSlots,
+    profile.slotIntervalMinutes,
+  ]);
 
   if (
     isDraftLoaded &&
@@ -75,26 +116,64 @@ export default function ClientDetailsPage() {
     setClientInfo(name.trim(), phone.trim());
     setSubmitting(true);
 
-    const res = await createAppointment({
-      serviceId: selectedService.id,
-      barberId: draft.anyBarber ? null : draft.barberId,
-      assignedBarberId: assignedBarber.id,
-      date: draft.date,
-      startTime: draft.startTime,
-      clientName: name.trim(),
-      clientPhone: phone.trim(),
-    });
+    const targets =
+      recurringOccurrences.length > 0
+        ? recurringOccurrences
+        : [
+            {
+              date: draft.date,
+              available: true,
+              assignedBarberId: assignedBarber.id,
+            },
+          ];
+
+    const recurrenceNote =
+      draft.recurrence === "weekly"
+        ? "Agendamento semanal"
+        : draft.recurrence === "biweekly"
+          ? "Agendamento a cada 15 dias"
+          : undefined;
+
+    const createdList: Appointment[] = [];
+
+    for (let i = 0; i < targets.length; i += 1) {
+      const target = targets[i];
+      const targetBarberId = target.assignedBarberId ?? assignedBarber.id;
+      const res = await createAppointment({
+        serviceId: selectedService.id,
+        barberId: draft.anyBarber ? null : draft.barberId,
+        assignedBarberId: targetBarberId,
+        date: target.date,
+        startTime: draft.startTime,
+        clientName: name.trim(),
+        clientPhone: phone.trim(),
+        notes: recurrenceNote,
+        skipPushNotify: i > 0,
+      });
+
+      if (res.error || !res.appointment) {
+        if (i === 0) {
+          setSubmitting(false);
+          setError(
+            res.error ??
+              "Não foi possível confirmar o agendamento. Tente novamente."
+          );
+          return;
+        }
+        break;
+      }
+
+      createdList.push(res.appointment);
+    }
 
     setSubmitting(false);
 
-    if (res.error || !res.appointment) {
-      setError(
-        res.error ?? "Não foi possível confirmar o agendamento. Tente novamente."
-      );
+    if (createdList.length === 0) {
+      setError("Não foi possível confirmar o agendamento. Tente novamente.");
       return;
     }
 
-    setConfirmedAppointment(res.appointment);
+    setConfirmedAppointment(createdList[0], createdList);
     router.push("/agendar/confirmacao");
   }
 
@@ -133,10 +212,35 @@ export default function ClientDetailsPage() {
                   {formatDateLongBR(draft.date)} às {draft.startTime}
                 </span>
               </div>
+              {draft.recurrence !== "single" && (
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-zinc-400">Frequência</span>
+                  <div className="text-right">
+                    <span className="font-semibold text-gold-400">
+                      {draft.recurrence === "weekly"
+                        ? "Semanal"
+                        : "A cada 15 dias"}
+                    </span>
+                    {recurringOccurrences.length > 1 && (
+                      <p className="mt-0.5 text-xs text-zinc-400">
+                        {recurringOccurrences.length} datas:{" "}
+                        {recurringOccurrences
+                          .map((o) => formatDateShortBR(o.date))
+                          .join(", ")}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
                 <span className="text-zinc-400">Valor</span>
                 <span className="text-base font-bold text-gold-400">
                   {formatCurrencyBRL(selectedService.priceCents)}
+                  {recurringOccurrences.length > 1 && (
+                    <span className="ml-1 text-xs font-normal text-zinc-400">
+                      / atendimento
+                    </span>
+                  )}
                 </span>
               </div>
             </div>

@@ -4,7 +4,7 @@ import type {
   BusinessHour,
   OccupiedSlot,
 } from "@/types/database";
-import { parseISODateLocal } from "./formatters";
+import { addDaysISO, parseISODateLocal } from "./formatters";
 
 export function timeToMinutes(time: string): number {
   const [hours, minutes] = time.split(":").map(Number);
@@ -259,4 +259,90 @@ export function getAvailableSlots(params: {
       time,
       availableBarberIds: Array.from(barberSet),
     }));
+}
+
+export type BookingRecurrence = "single" | "biweekly" | "weekly";
+
+export interface RecurringOccurrence {
+  date: string;
+  available: boolean;
+  assignedBarberId: string | null;
+  reason?: string;
+}
+
+export function getRecurringOccurrences(params: {
+  startDate: string;
+  startTime: string;
+  recurrence: BookingRecurrence;
+  serviceDurationMinutes: number;
+  selectedBarberId: string | null;
+  preferredAssignedBarberId: string | null;
+  barbers: Barber[];
+  businessHours: BusinessHour[];
+  occupiedSlots: OccupiedSlot[];
+  blockedSlots: BlockedSlot[];
+  slotIntervalMinutes: number;
+}): RecurringOccurrence[] {
+  const {
+    startDate,
+    startTime,
+    recurrence,
+    serviceDurationMinutes,
+    selectedBarberId,
+    preferredAssignedBarberId,
+    barbers,
+    businessHours,
+    occupiedSlots,
+    blockedSlots,
+    slotIntervalMinutes,
+  } = params;
+
+  const count = recurrence === "weekly" ? 4 : recurrence === "biweekly" ? 3 : 1;
+  const stepDays =
+    recurrence === "weekly" ? 7 : recurrence === "biweekly" ? 14 : 0;
+
+  const result: RecurringOccurrence[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    const targetDate = i === 0 ? startDate : addDaysISO(startDate, i * stepDays);
+    const daySlots = getAvailableSlots({
+      date: targetDate,
+      serviceDurationMinutes,
+      selectedBarberId,
+      barbers,
+      businessHours,
+      occupiedSlots,
+      blockedSlots,
+      slotIntervalMinutes,
+    });
+    const matched = daySlots.find((s) => s.time === startTime);
+
+    if (matched && matched.availableBarberIds.length > 0) {
+      const chosenBarber =
+        preferredAssignedBarberId &&
+        matched.availableBarberIds.includes(preferredAssignedBarberId)
+          ? preferredAssignedBarberId
+          : matched.availableBarberIds[0];
+
+      result.push({
+        date: targetDate,
+        available: true,
+        assignedBarberId: chosenBarber,
+      });
+    } else {
+      const dayOpen = isDateOpenForBooking(
+        targetDate,
+        businessHours,
+        blockedSlots
+      );
+      result.push({
+        date: targetDate,
+        available: false,
+        assignedBarberId: null,
+        reason: dayOpen ? "Horário ocupado" : "Fechado / bloqueado",
+      });
+    }
+  }
+
+  return result;
 }

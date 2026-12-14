@@ -108,6 +108,7 @@ interface BarbershopContextValue extends BarbershopSnapshot {
     startTime: string;
     clientName: string;
     clientPhone: string;
+    notes?: string;
     skipPushNotify?: boolean;
   }) => Promise<{ appointment?: Appointment; error?: string }>;
   updateAppointmentStatus: (id: string, status: AppointmentStatus) => void;
@@ -625,6 +626,7 @@ export function BarbershopProvider({
       startTime: string;
       clientName: string;
       clientPhone: string;
+      notes?: string;
       skipPushNotify?: boolean;
     }): Promise<{ appointment?: Appointment; error?: string }> => {
       const current = initClientSnapshot();
@@ -632,9 +634,10 @@ export function BarbershopProvider({
       const duration = service?.durationMinutes ?? 30;
       const endTime = minutesToTime(timeToMinutes(input.startTime) + duration);
       const randomSuffix = String(Math.floor(1000 + Math.random() * 9000));
+      const uniquePart = Math.random().toString(36).slice(2, 6);
 
       const created: Appointment = {
-        id: `apt-${Date.now()}`,
+        id: `apt-${Date.now()}-${uniquePart}`,
         code: `PA-${randomSuffix}`,
         serviceId: input.serviceId,
         barberId: input.barberId,
@@ -645,6 +648,7 @@ export function BarbershopProvider({
         clientName: input.clientName.trim(),
         clientPhone: input.clientPhone.trim(),
         status: "confirmed",
+        notes: input.notes,
         createdAt: new Date().toISOString(),
       };
 

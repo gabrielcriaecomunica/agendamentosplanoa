@@ -7,6 +7,7 @@ import React, {
   useMemo,
   useSyncExternalStore,
 } from "react";
+import type { BookingRecurrence } from "@/lib/slots";
 import type { Appointment } from "@/types/database";
 
 const BOOKING_STORAGE_KEY = "planoa_booking_draft_v1";
@@ -18,9 +19,11 @@ export interface BookingDraft {
   date: string | null;
   startTime: string | null;
   assignedBarberId: string | null;
+  recurrence: BookingRecurrence;
   clientName: string;
   clientPhone: string;
   confirmedAppointment: Appointment | null;
+  confirmedAppointments: Appointment[];
 }
 
 const INITIAL_DRAFT: BookingDraft = {
@@ -30,9 +33,11 @@ const INITIAL_DRAFT: BookingDraft = {
   date: null,
   startTime: null,
   assignedBarberId: null,
+  recurrence: "single",
   clientName: "",
   clientPhone: "",
   confirmedAppointment: null,
+  confirmedAppointments: [],
 };
 
 interface BookingSnapshot {
@@ -118,8 +123,12 @@ interface BookingContextValue {
     startTime: string,
     assignedBarberId: string
   ) => void;
+  setRecurrence: (recurrence: BookingRecurrence) => void;
   setClientInfo: (clientName: string, clientPhone: string) => void;
-  setConfirmedAppointment: (appointment: Appointment) => void;
+  setConfirmedAppointment: (
+    appointment: Appointment,
+    allAppointments?: Appointment[]
+  ) => void;
   resetBooking: () => void;
 }
 
@@ -138,6 +147,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
       serviceId,
       startTime: prev.serviceId === serviceId ? prev.startTime : null,
       confirmedAppointment: null,
+      confirmedAppointments: [],
     }));
   }, []);
 
@@ -166,6 +176,13 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const setRecurrence = useCallback((recurrence: BookingRecurrence) => {
+    updateDraft((prev) => ({
+      ...prev,
+      recurrence,
+    }));
+  }, []);
+
   const setClientInfo = useCallback(
     (clientName: string, clientPhone: string) => {
       updateDraft((prev) => ({
@@ -177,12 +194,19 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const setConfirmedAppointment = useCallback((appointment: Appointment) => {
-    updateDraft((prev) => ({
-      ...prev,
-      confirmedAppointment: appointment,
-    }));
-  }, []);
+  const setConfirmedAppointment = useCallback(
+    (appointment: Appointment, allAppointments?: Appointment[]) => {
+      updateDraft((prev) => ({
+        ...prev,
+        confirmedAppointment: appointment,
+        confirmedAppointments:
+          allAppointments && allAppointments.length > 0
+            ? allAppointments
+            : [appointment],
+      }));
+    },
+    []
+  );
 
   const resetBooking = useCallback(() => {
     clientBookingSnapshot = {
@@ -204,6 +228,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
       selectService,
       selectBarber,
       selectDateTime,
+      setRecurrence,
       setClientInfo,
       setConfirmedAppointment,
       resetBooking,
@@ -213,6 +238,7 @@ export function BookingProvider({ children }: { children: React.ReactNode }) {
       selectService,
       selectBarber,
       selectDateTime,
+      setRecurrence,
       setClientInfo,
       setConfirmedAppointment,
       resetBooking,

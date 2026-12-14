@@ -3,7 +3,13 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarX2, ChevronRight } from "lucide-react";
+import {
+  AlertCircle,
+  CalendarX2,
+  CheckCircle2,
+  ChevronRight,
+  Repeat,
+} from "lucide-react";
 import { BookingHeader } from "@/components/booking/BookingHeader";
 import { Button } from "@/components/ui/Button";
 import { useBarbershop } from "@/context/BarbershopContext";
@@ -15,9 +21,24 @@ import {
   formatWeekdayShort,
   parseISODateLocal,
 } from "@/lib/formatters";
-import { getAvailableSlots, isDateOpenForBooking } from "@/lib/slots";
+import {
+  getAvailableSlots,
+  getRecurringOccurrences,
+  isDateOpenForBooking,
+  type BookingRecurrence,
+} from "@/lib/slots";
 
 const DAYS_TO_SHOW = 31;
+
+const RECURRENCE_OPTIONS: {
+  value: BookingRecurrence;
+  label: string;
+  hint: string;
+}[] = [
+  { value: "single", label: "Avulso", hint: "Só esta vez" },
+  { value: "biweekly", label: "A cada 15 dias", hint: "3 horários" },
+  { value: "weekly", label: "Semanal", hint: "4 semanas" },
+];
 
 export default function SelectSchedulePage() {
   const router = useRouter();
@@ -30,7 +51,7 @@ export default function SelectSchedulePage() {
     blockedSlots,
     profile,
   } = useBarbershop();
-  const { draft, isDraftLoaded, selectDateTime } = useBooking();
+  const { draft, isDraftLoaded, selectDateTime, setRecurrence } = useBooking();
 
   const selectedService = services.find((s) => s.id === draft.serviceId);
   const selectedBarber = draft.anyBarber
@@ -117,6 +138,47 @@ export default function SelectSchedulePage() {
     blockedSlots,
     profile.slotIntervalMinutes,
   ]);
+
+  const recurringPreview = useMemo(() => {
+    if (
+      draft.recurrence === "single" ||
+      !selectedService ||
+      !draft.date ||
+      !draft.startTime
+    ) {
+      return [];
+    }
+    return getRecurringOccurrences({
+      startDate: draft.date,
+      startTime: draft.startTime,
+      recurrence: draft.recurrence,
+      serviceDurationMinutes: selectedService.durationMinutes,
+      selectedBarberId: draft.anyBarber ? null : draft.barberId,
+      preferredAssignedBarberId: draft.assignedBarberId,
+      barbers,
+      businessHours,
+      occupiedSlots,
+      blockedSlots,
+      slotIntervalMinutes: profile.slotIntervalMinutes,
+    });
+  }, [
+    draft.recurrence,
+    draft.date,
+    draft.startTime,
+    draft.anyBarber,
+    draft.barberId,
+    draft.assignedBarberId,
+    selectedService,
+    barbers,
+    businessHours,
+    occupiedSlots,
+    blockedSlots,
+    profile.slotIntervalMinutes,
+  ]);
+
+  const confirmedPreviewCount = recurringPreview.filter(
+    (item) => item.available
+  ).length;
 
   if (
     isDraftLoaded &&
@@ -256,6 +318,85 @@ export default function SelectSchedulePage() {
             </div>
           )}
         </section>
+
+        {/* Frequência opcional (Avulso por padrão, A cada 15 dias ou Semanal) */}
+        <section className="mt-6">
+          <div className="mb-2.5 flex items-center gap-1.5">
+            <Repeat className="h-3.5 w-3.5 text-gold-400" />
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              3. Frequência (opcional)
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {RECURRENCE_OPTIONS.map((opt) => {
+              const selected = draft.recurrence === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setRecurrence(opt.value)}
+                  className={`flex min-h-[56px] flex-col items-center justify-center rounded-xl border px-2 py-2 text-center transition-all cursor-pointer ${
+                    selected
+                      ? "border-gold-500 bg-gold-500/15 text-gold-400 shadow-sm"
+                      : "border-border-subtle bg-surface text-zinc-300 hover:border-zinc-700"
+                  }`}
+                >
+                  <span className="text-xs font-bold leading-tight">
+                    {opt.label}
+                  </span>
+                  <span
+                    className={`mt-0.5 text-[10px] ${
+                      selected ? "text-gold-400/80" : "text-zinc-500"
+                    }`}
+                  >
+                    {opt.hint}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {draft.recurrence !== "single" && (
+            <div className="mt-3 rounded-2xl border border-border-subtle bg-surface p-3.5">
+              {!draft.date || !draft.startTime ? (
+                <p className="text-xs text-zinc-400">
+                  Selecione um dia e horário acima para ver as próximas datas
+                  reservadas.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-zinc-300">
+                    Horários incluídos nesta frequência ({draft.startTime}):
+                  </p>
+                  <div className="space-y-1.5">
+                    {recurringPreview.map((occ) => (
+                      <div
+                        key={occ.date}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs"
+                      >
+                        <span className="font-medium text-foreground">
+                          {formatDateLongBR(occ.date)}
+                        </span>
+                        {occ.available ? (
+                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Livre
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-zinc-400">
+                            <AlertCircle className="h-3.5 w-3.5 text-amber-400" />
+                            {occ.reason ?? "Indisponível"} (pulado)
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border-subtle bg-background/95 backdrop-blur-md">
@@ -264,7 +405,11 @@ export default function SelectSchedulePage() {
             <p className="text-xs text-zinc-400">Data e hora</p>
             <p className="truncate text-sm font-semibold text-foreground">
               {draft.date && draft.startTime
-                ? `${formatDateLongBR(draft.date)} · ${draft.startTime}`
+                ? `${formatDateLongBR(draft.date)} · ${draft.startTime}${
+                    draft.recurrence !== "single" && confirmedPreviewCount > 1
+                      ? ` (${confirmedPreviewCount}x)`
+                      : ""
+                  }`
                 : "Escolha um horário"}
             </p>
           </div>
