@@ -281,8 +281,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         setSwipeHint(null);
         return;
       }
+      const hintLabel =
+        targetTab.kind === "route" &&
+        targetTab.href === "/admin/historico" &&
+        isOwner
+          ? "Faturamento"
+          : targetTab.label;
+
       setSwipeHint({
-        label: targetTab.label,
+        label: hintLabel,
         direction: advancing ? "right" : "left",
         ready: Math.abs(deltaX) >= SWIPE_THRESHOLD,
       });
@@ -395,9 +402,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         : "animate-tab-from-left"
       : "";
 
-  const visibleNavItems = isOwner
-    ? NAV_ITEMS
-    : NAV_ITEMS.filter((item) => !item.ownerOnly);
+  const visibleNavItems = (
+    isOwner ? NAV_ITEMS : NAV_ITEMS.filter((item) => !item.ownerOnly)
+  ).map((item) =>
+    item.href === "/admin/historico" && isOwner
+      ? { ...item, label: "Faturamento", shortLabel: "Faturamento" }
+      : item
+  );
   const primaryMobileItems = visibleNavItems.slice(0, 3);
   const secondaryMobileItems = visibleNavItems.slice(3);
   const isSecondaryActive = secondaryMobileItems.some(

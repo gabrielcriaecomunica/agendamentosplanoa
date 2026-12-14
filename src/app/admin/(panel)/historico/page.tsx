@@ -145,7 +145,7 @@ export default function AdminCompletedHistoryPage() {
     <div className="space-y-5">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-gold-400">
-          Histórico
+          {isOwner ? "Faturamento" : "Histórico"}
         </p>
         <h1 className="text-xl font-bold text-foreground sm:text-2xl">
           Atendimentos concluídos
